@@ -13,7 +13,7 @@
   <img src="./.github/readme/hero.png" width="100%" alt="Working Overview with two inbox threads, three active threads, and a conversation open alongside them" />
 </p>
 
-> **Unofficial add-on.** Working Overview is an independent, open-source patch set for the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) web frontend. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. This repository holds source patches. Its releases are built from them in public, with T3's logos and icons replaced by a neutral mark.
+> **Unofficial add-on.** Working Overview is an independent, open-source patch set for the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) web frontend. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. This repository holds source patches. Its releases are built from them in public.
 
 Open a thread beside your inbox. Reply, approve, settle, or snooze it, and the next thread opens automatically. Running threads stay in view below. It changes only the frontend.
 
