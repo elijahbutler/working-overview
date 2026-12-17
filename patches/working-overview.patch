@@ -1,85 +1,39 @@
-diff --git a/apps/web/index.html b/apps/web/index.html
-index 2326e0f1f3..703bdadb9f 100644
---- a/apps/web/index.html
-+++ b/apps/web/index.html
-@@ -7,8 +7,7 @@
-       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
-     />
-     <meta name="theme-color" content="#000000" />
--    <link rel="icon" href="/favicon.ico" sizes="48x48" />
--    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-     <link rel="manifest" href="/manifest.webmanifest" />
-     <script>
-       (() => {
-@@ -741,7 +740,7 @@
-     <div id="root">
-       <div id="boot-shell">
-         <div id="boot-shell-card" aria-label="T3 Code splash screen">
--          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="T3 Code" />
-+          <img id="boot-shell-logo" src="/favicon.svg" alt="Working Overview" />
-           <div id="boot-shell-progress" hidden>
-             <p id="boot-shell-progress-title">Finishing update</p>
-             <div id="boot-shell-progress-track" aria-hidden="true">
-diff --git a/apps/web/public/favicon.svg b/apps/web/public/favicon.svg
-new file mode 100644
-index 0000000000..836b860f1e
---- /dev/null
-+++ b/apps/web/public/favicon.svg
-@@ -0,0 +1,4 @@
-+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-+  <rect width="64" height="64" rx="14" fill="#161616"/>
-+  <path transform="translate(8 8) scale(2)" d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
-+</svg>
-diff --git a/apps/web/public/manifest.webmanifest b/apps/web/public/manifest.webmanifest
-index 26d1c2e0d3..9e3519231e 100644
---- a/apps/web/public/manifest.webmanifest
-+++ b/apps/web/public/manifest.webmanifest
-@@ -1,7 +1,7 @@
- {
-   "id": "/",
--  "name": "T3 Code",
--  "short_name": "T3 Code",
-+  "name": "Working Overview",
-+  "short_name": "Working Overview",
-   "start_url": "/",
-   "scope": "/",
-   "display": "standalone",
-@@ -9,26 +9,9 @@
-   "theme_color": "#161616",
-   "icons": [
-     {
--      "src": "/favicon-32x32.png",
--      "sizes": "32x32",
--      "type": "image/png"
--    },
--    {
--      "src": "/apple-touch-icon.png",
--      "sizes": "180x180",
--      "type": "image/png"
--    },
--    {
--      "src": "/icon-192x192.png",
--      "sizes": "192x192",
--      "type": "image/png",
--      "purpose": "any"
--    },
--    {
--      "src": "/icon-512x512.png",
--      "sizes": "512x512",
--      "type": "image/png",
--      "purpose": "any"
-+      "src": "/favicon.svg",
-+      "sizes": "any",
-+      "type": "image/svg+xml"
-     }
-   ]
- }
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 02a7efb775..7ad214345c 100644
+index 02a7efb775..5c9af171f4 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -3008,6 +3008,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -606,6 +606,7 @@ export default function ChatView(props: ChatViewProps) {
+     embedded: parentPanel,
+   } = props;
+   const embedded = parentPanel !== undefined;
++  const embeddedOwnPanel = parentPanel?.showsOwnPanel === true;
+   const view = useOwnerWindow();
+   // A thread pop-out draws the whole workspace in its own window. It is pinned to its thread:
+   // only the main window's chat follows the app's route and takes app-wide actions.
+@@ -1357,7 +1358,8 @@ export default function ChatView(props: ChatViewProps) {
+   const rightPanelState = poppedOut
+     ? withoutConversationSurfaces(storedRightPanelState)
+     : storedRightPanelState;
+-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
++  const shouldUsePlanSidebarSheet =
++    !embeddedOwnPanel && prefersPlanSidebarSheet && rightPanelState.maximized !== true;
+   const activeRightPanelSurface = rightPanelState.isOpen
+     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
+       null)
+@@ -1405,8 +1407,10 @@ export default function ChatView(props: ChatViewProps) {
+   );
+   const canMaximizeRightPanel = rightPanelOpen;
+   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
+-  const rightPanelMaximized =
+-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
++  // A pane that shows its own panel has no room for both, so an open panel takes all of it.
++  const rightPanelMaximized = embeddedOwnPanel
++    ? canMaximizeRightPanel
++    : !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
+   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
+   const [chatCanvasStore] = useState(createChatCanvasStore);
+@@ -3008,6 +3012,7 @@ export default function ChatView(props: ChatViewProps) {
      beginLocalDispatch,
      resetLocalDispatch,
      scrollToEnd,
@@ -87,6 +41,30 @@ index 02a7efb775..7ad214345c 100644
      persistThreadSettingsForNextTurn,
    });
    const activeThreadHasCompactableConversation = hasCompactableConversation({
+@@ -4800,12 +4805,12 @@ export default function ChatView(props: ChatViewProps) {
+             onAddTerminalContext={addTerminalContextToDraftStable}
+           />
+         )}
+-        {activeThreadRef && !embedded ? (
++        {activeThreadRef && (!embedded || embeddedOwnPanel) ? (
+           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
+         ) : null}
+       </div>
+ 
+-      {rightPanelPresent && activeThreadRef && !embedded ? (
++      {rightPanelPresent && activeThreadRef && (!embedded || embeddedOwnPanel) ? (
+         <ChatRightPanel
+           ref={rightPanelTabsRef}
+           threadRef={activeThreadRef}
+@@ -4819,7 +4824,7 @@ export default function ChatView(props: ChatViewProps) {
+           getShortcutContext={getShortcutContextStable}
+           maximized={rightPanelMaximized}
+           layoutControls={
+-            rightPanelOpen ? (
++            rightPanelOpen && !embeddedOwnPanel ? (
+               <div className="mr-px flex items-center gap-1">
+                 <RightPanelMaximizeControl
+                   maximized={rightPanelMaximized}
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
 index cceb75af9d..02844430f9 100644
 --- a/apps/web/src/components/CommandPalette.tsx
@@ -211,49 +189,6 @@ index 97ecbb49cc..8b357eb263 100644
  const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
  const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
  const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
-diff --git a/apps/web/src/components/T3AppIcon.tsx b/apps/web/src/components/T3AppIcon.tsx
-index 7e3ebef569..afe89c6ce7 100644
---- a/apps/web/src/components/T3AppIcon.tsx
-+++ b/apps/web/src/components/T3AppIcon.tsx
-@@ -1,6 +1,6 @@
--// The production icon, as GitHub shows the T3 Code app, whatever this build's channel.
--import appIconUrl from "../../../../assets/prod/t3-black-web-apple-touch-180.png";
-+import { AppWindowIcon } from "lucide-react";
- 
-+// Working Overview shows a generic app icon here instead of T3's; see the add-on's README.
- export function T3AppIcon(props: { readonly className?: string }) {
--  return <img src={appIconUrl} alt="" className={props.className} />;
-+  return <AppWindowIcon aria-hidden className={props.className} />;
- }
-diff --git a/apps/web/src/components/T3Wordmark.tsx b/apps/web/src/components/T3Wordmark.tsx
-index d0882a5dd6..a41a228081 100644
---- a/apps/web/src/components/T3Wordmark.tsx
-+++ b/apps/web/src/components/T3Wordmark.tsx
-@@ -1,12 +1,19 @@
- import type { SVGProps } from "react";
- 
-+/** Working Overview replaces T3's wordmark with a neutral mark; see the add-on's README. */
- export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
-   return (
--    <svg {...props} viewBox="15.5309 37 94.3941 56.96" xmlns="http://www.w3.org/2000/svg">
--      <path
--        d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z"
--        fill="currentColor"
--      />
-+    <svg
-+      {...props}
-+      viewBox="0 0 24 24"
-+      fill="none"
-+      stroke="currentColor"
-+      strokeWidth={2.5}
-+      strokeLinecap="round"
-+      strokeLinejoin="round"
-+      xmlns="http://www.w3.org/2000/svg"
-+    >
-+      <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
-     </svg>
-   );
- }
 diff --git a/apps/web/src/components/ThreadStatusIndicators.tsx b/apps/web/src/components/ThreadStatusIndicators.tsx
 index 75326ea742..832798440f 100644
 --- a/apps/web/src/components/ThreadStatusIndicators.tsx
@@ -789,7 +724,7 @@ index 4214b17aa4..a714b890f5 100644
    "/settings/snap-shot": null,
    "/settings/keybindings": null,
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 28c7d064bf..a92ef67bd4 100644
+index 28c7d064bf..4104c37a85 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
 @@ -1,4 +1,10 @@
@@ -804,24 +739,6 @@ index 28c7d064bf..a92ef67bd4 100644
  import type { ReactNode } from "react";
  import { T, useGT } from "gt-react";
  import { memo } from "react";
-@@ -190,7 +196,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
- function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
-   return (
-     <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
--      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
-+      <T3Wordmark aria-hidden className="h-[1cap] w-auto shrink-0" />
-       <span
-         className={cn(
-           "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
-@@ -198,7 +204,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
-         )}
-       >
-         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
--        {"Code"}
-+        {"Working Overview"}
-       </span>
-     </span>
-   );
 @@ -260,6 +266,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
      void navigate({ to: "/settings" });
    };
@@ -862,10 +779,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..c448ba1e05
+index 0000000000..75251805ff
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1036 @@
+@@ -0,0 +1,1081 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
 +import {
@@ -874,8 +791,8 @@ index 0000000000..c448ba1e05
 +  scopeProjectRef,
 +  scopeThreadRef,
 +} from "@t3tools/client-runtime/environment";
-+import type { ScopedThreadRef } from "@t3tools/contracts";
-+import { useNavigate } from "@tanstack/react-router";
++import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
++import { useNavigate, useSearch } from "@tanstack/react-router";
 +import * as Schema from "effect/Schema";
 +import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 +import { AlertTriangleIcon, ChevronDownIcon, FolderIcon, SearchIcon, XIcon } from "lucide-react";
@@ -915,6 +832,7 @@ index 0000000000..c448ba1e05
 +  findNextAttentionEntry,
 +  groupEntriesByProject,
 +  groupWorkingOverviewThreads,
++  hasLeftInbox,
 +  inboxEntryRank,
 +  matchesWorkingOverviewQuery,
 +  WORKING_OVERVIEW_SECTIONS,
@@ -963,10 +881,25 @@ index 0000000000..c448ba1e05
 +  return phase !== "connecting" && (phase !== "connected" || !shellIsLive);
 +}
 +
++export interface WorkingOverviewSearch {
++  /** Environment and thread of the open side chat. */
++  readonly env?: string;
++  readonly thread?: string;
++}
++
++interface OpenDrawer {
++  readonly ref: ScopedThreadRef;
++  readonly startedInInbox: boolean;
++  readonly openedInboxRank?: number;
++  /** Reopened from the URL. It shows at once; whether it counts as an inbox thread waits for the threads to load. */
++  readonly restored?: true;
++}
++
 +export function WorkingOverviewPage() {
 +  const gt = useGT();
 +  const m = useMessages();
 +  const navigate = useNavigate();
++  const search = useSearch({ from: "/_chat/working" });
 +  const threads = useQuietThreadShells();
 +  const projects = useProjects();
 +  const projectGroups = useSidebarProjectGroups();
@@ -993,11 +926,15 @@ index 0000000000..c448ba1e05
 +  const [focusFilter, setFocusFilter] = useState<WorkingFocusFilter>("all");
 +  const [deferredKeys, setDeferredKeys] = useState<ReadonlySet<string>>(() => new Set());
 +  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-+  const [openDrawer, setOpenDrawer] = useState<{
-+    readonly ref: ScopedThreadRef;
-+    readonly startedInInbox: boolean;
-+    readonly openedInboxRank?: number;
-+  } | null>(null);
++  const [openDrawer, setOpenDrawer] = useState<OpenDrawer | null>(() =>
++    search.env !== undefined && search.thread !== undefined
++      ? {
++          ref: scopeThreadRef(EnvironmentId.make(search.env), ThreadId.make(search.thread)),
++          startedInInbox: false,
++          restored: true,
++        }
++      : null,
++  );
 +  const [quickNewOpen, setQuickNewOpen] = useState(false);
 +  const [activeFilesByThreadKey, setActiveFilesByThreadKey] = useState<
 +    ReadonlyMap<string, ReadonlyArray<string>>
@@ -1086,13 +1023,6 @@ index 0000000000..c448ba1e05
 +  const attentionCount = countWorkingAttentionThreads(allSections);
 +  const runningCount = allSections.working.length;
 +
-+  const isKeyInInbox = (key: string): boolean =>
-+    allSections.inbox.some(
-+      (entry) =>
-+        `${entry.thread.environmentId}:${entry.thread.id}` === key ||
-+        entry.children.some((child) => `${child.thread.environmentId}:${child.thread.id}` === key),
-+    );
-+
 +  const nextInboxEntryAfter = (excludeKey: string | null) => {
 +    const inboxEntries = allSections.inbox;
 +    const urgent = inboxEntries.filter(
@@ -1113,9 +1043,29 @@ index 0000000000..c448ba1e05
 +  let effectiveDrawer = prefs.openInSideChat ? openDrawer : null;
 +  if (!prefs.openInSideChat && openDrawer !== null) {
 +    setOpenDrawer(null);
++  } else if (openDrawer?.restored) {
++    // Reopened from the URL: once its thread shows up, treat it as if it had been clicked.
++    const drawerKey = `${openDrawer.ref.environmentId}:${openDrawer.ref.threadId}`;
++    const inboxEntry = allSections.inbox.find(
++      (entry) =>
++        `${entry.thread.environmentId}:${entry.thread.id}` === drawerKey ||
++        entry.children.some(
++          (child) => `${child.thread.environmentId}:${child.thread.id}` === drawerKey,
++        ),
++    );
++    if (inboxEntry !== undefined || hasLeftInbox(allSections, drawerKey)) {
++      effectiveDrawer = {
++        ref: openDrawer.ref,
++        startedInInbox: inboxEntry !== undefined,
++        ...(inboxEntry ? { openedInboxRank: inboxEntryRank(inboxEntry) } : {}),
++      };
++      setOpenDrawer(effectiveDrawer);
++      setSelectedKey(drawerKey);
++    }
 +  } else if (openDrawer !== null && openDrawer.startedInInbox) {
 +    const drawerKey = `${openDrawer.ref.environmentId}:${openDrawer.ref.threadId}`;
-+    if (!isKeyInInbox(drawerKey)) {
++    // Only a thread seen in another section has left; a hidden one is reconnecting.
++    if (hasLeftInbox(allSections, drawerKey)) {
 +      const nextInbox = prefs.autoAdvanceOnTriage ? nextInboxEntryAfter(drawerKey) : null;
 +      const replacement = nextInbox
 +        ? {
@@ -1131,6 +1081,18 @@ index 0000000000..c448ba1e05
 +  }
 +
 +  const openThreadRef = effectiveDrawer?.ref ?? null;
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the open side chat into the URL so Back from the full thread view reopens it
++  useEffect(() => {
++    const env = openThreadRef?.environmentId;
++    const thread = openThreadRef?.threadId;
++    if (search.env === env && search.thread === thread) return;
++    void navigate({
++      to: "/working",
++      search: env !== undefined && thread !== undefined ? { env, thread } : {},
++      replace: true,
++      resetScroll: false,
++    });
++  }, [navigate, search.env, search.thread, openThreadRef?.environmentId, openThreadRef?.threadId]);
 +  const activeDrawerKey = openThreadRef
 +    ? `${openThreadRef.environmentId}:${openThreadRef.threadId}`
 +    : null;
@@ -2354,10 +2316,10 @@ index 0000000000..9c54782f7f
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawer.tsx b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 new file mode 100644
-index 0000000000..0225b02aa3
+index 0000000000..9a3146a500
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawer.tsx
-@@ -0,0 +1,390 @@
+@@ -0,0 +1,443 @@
 +import {
 +  scopedThreadKey,
 +  scopeProjectRef,
@@ -2374,17 +2336,20 @@ index 0000000000..0225b02aa3
 +  CornerDownRightIcon,
 +  GitBranchIcon,
 +  Maximize2Icon,
++  MessageSquareIcon,
++  PanelRightIcon,
 +  PictureInPicture2Icon,
 +  RotateCcwIcon,
 +  XIcon,
 +} from "lucide-react";
-+import { type CSSProperties, useEffect, useRef } from "react";
++import { type CSSProperties, useEffect, useRef, useState } from "react";
 +
 +import { ComposerHandleContext } from "../../composerHandleContext";
 +import { RESIZABLE_WIDTH_PROPERTY, useResizableWidth } from "../../hooks/useResizableWidth";
 +import { useUpdateEnvironmentSettings } from "../../hooks/useSettings";
 +import type { SideChatParentPanel } from "../../lib/sideChatPane";
 +import { cn } from "../../lib/utils";
++import { selectThreadRightPanelState, useRightPanelStore } from "../../rightPanelStore";
 +import { useProject, useQuietThreadShell, useServerConfigs } from "../../state/entities";
 +import { useEnvironmentScope } from "../../state/session";
 +import { useEnvironmentShellHasSnapshot } from "../../state/shell";
@@ -2463,6 +2428,29 @@ index 0000000000..0225b02aa3
 +
 +  const threadKey = scopedThreadKey(threadRef);
 +
++  // The thread's files, browsers and terminals. Opening one from this chat shows the tabs in place
++  // of the chat; each thread starts on its chat, even with tabs left open in the full view.
++  const panelState = useRightPanelStore((state) =>
++    selectThreadRightPanelState(state.byThreadKey, threadRef),
++  );
++  const panelRevision = useRightPanelStore(
++    (state) => state.userActionRevisionByThreadKey[threadKey] ?? 0,
++  );
++  const [panelView, setPanelView] = useState({ threadKey, revision: panelRevision, shown: false });
++  if (panelView.threadKey !== threadKey) {
++    setPanelView({ threadKey, revision: panelRevision, shown: false });
++  } else if (panelView.revision !== panelRevision) {
++    setPanelView({ threadKey, revision: panelRevision, shown: panelState.isOpen });
++  }
++  const tabCount = panelState.surfaces.length;
++  const panelShown =
++    panelView.threadKey === threadKey && panelView.shown && panelState.isOpen && tabCount > 0;
++  const showChat = () => setPanelView({ threadKey, revision: panelRevision, shown: false });
++  const showTabs = () => {
++    setPanelView({ threadKey, revision: panelRevision, shown: true });
++    useRightPanelStore.getState().show(threadRef);
++  };
++
 +  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the embedded composer on thread switch so Tab autofill and Enter work without extra clicks
 +  useEffect(() => {
 +    if (threadKey.length === 0) return;
@@ -2478,6 +2466,7 @@ index 0000000000..0225b02aa3
 +    openToolDiff: openFull,
 +    runShellCommand: openFull,
 +    openThread: onSelectThread,
++    showsOwnPanel: panelShown,
 +  };
 +  const parentRef =
 +    shell?.lineage.parentThreadId != null
@@ -2548,6 +2537,32 @@ index 0000000000..0225b02aa3
 +        </div>
 +
 +        <div className="flex shrink-0 items-center gap-1">
++          {panelShown ? (
++            <Button type="button" variant="secondary" size="xs" onClick={showChat}>
++              <MessageSquareIcon aria-hidden />
++              <T>Back to chat</T>
++            </Button>
++          ) : tabCount > 0 && shell !== null && !poppedOut ? (
++            <Tooltip>
++              <TooltipTrigger
++                render={
++                  <Button
++                    type="button"
++                    variant="ghost-muted"
++                    size="xs"
++                    aria-label={gt`Show tabs`}
++                    onClick={showTabs}
++                  />
++                }
++              >
++                <PanelRightIcon aria-hidden />
++                <span className="tabular-nums">{tabCount}</span>
++              </TooltipTrigger>
++              <TooltipPopup side="bottom">
++                <T>Show this thread's files, browser and terminal tabs</T>
++              </TooltipPopup>
++            </Tooltip>
++          ) : null}
 +          {hasNextAttention ? (
 +            <Tooltip>
 +              <TooltipTrigger
@@ -3702,10 +3717,10 @@ index 0000000000..2a7f4483ac
 +}
 diff --git a/apps/web/src/components/working/workingOverview.logic.test.ts b/apps/web/src/components/working/workingOverview.logic.test.ts
 new file mode 100644
-index 0000000000..ea229fccad
+index 0000000000..65c0d9a38c
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.test.ts
-@@ -0,0 +1,727 @@
+@@ -0,0 +1,756 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import { mSource } from "gt-react";
@@ -3722,6 +3737,7 @@ index 0000000000..ea229fccad
 +  findNextAttentionEntry,
 +  groupEntriesByProject,
 +  groupWorkingOverviewThreads,
++  hasLeftInbox,
 +  inboxEntryRank,
 +  latestActivityLine,
 +  SEEN_COMPLETION_STATUS,
@@ -4433,12 +4449,40 @@ index 0000000000..ea229fccad
 +    expect(findNextAttentionEntry(sections, `${envId}:t-done`)?.thread.id).toBe("t-approval");
 +  });
 +});
++
++describe("hasLeftInbox", () => {
++  const group = (
++    threads: ReadonlyArray<ReturnType<typeof thread>>,
++    disconnected: ReadonlyArray<string> = [],
++  ) =>
++    groupWorkingOverviewThreads({
++      threads,
++      delegatedUnderParent: new Set(),
++      disconnectedEnvironmentIds: new Set(disconnected),
++      nowMs: NOW_MS,
++      lastVisitedAt: () => undefined,
++    });
++  const done = thread("done", { runtime: runtime("idle"), latestRun: completedRun });
++  const key = `${done.environmentId}:${done.id}`;
++
++  it("is false while the thread is still in the inbox", () => {
++    expect(hasLeftInbox(group([done]), key)).toBe(false);
++  });
++
++  it("is true once the thread starts working again", () => {
++    expect(hasLeftInbox(group([{ ...done, runtime: runtime("running") }]), key)).toBe(true);
++  });
++
++  it("is false while the thread's environment reconnects and its threads are hidden", () => {
++    expect(hasLeftInbox(group([done], [done.environmentId]), key)).toBe(false);
++  });
++});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..9a3dbd351c
+index 0000000000..63061df918
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,877 @@
+@@ -0,0 +1,895 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -4602,6 +4646,24 @@ index 0000000000..9a3dbd351c
 +  WorkingOverviewSectionId,
 +  ReadonlyArray<WorkingOverviewEntry<T>>
 +>;
++
++/**
++ * Whether the thread `key` (`environmentId:threadId`) moved from the inbox to another section. A
++ * thread missing from every section is not counted: its environment is reconnecting, as after the
++ * Mac wakes or the window comes back, and the thread returns once it does.
++ */
++export function hasLeftInbox<T extends Pick<EnvironmentThreadShell, "environmentId" | "id">>(
++  sections: WorkingOverviewSections<T>,
++  key: string,
++): boolean {
++  const matches = (entry: WorkingOverviewEntry<T>) =>
++    `${entry.thread.environmentId}:${entry.thread.id}` === key ||
++    entry.children.some((child) => `${child.thread.environmentId}:${child.thread.id}` === key);
++  if (sections.inbox.some(matches)) return false;
++  return WORKING_OVERVIEW_SECTIONS.some(
++    (section) => section.id !== "inbox" && sections[section.id].some(matches),
++  );
++}
 +
 +type WorkingOverviewThreadInput = ThreadSnoozeShell &
 +  Pick<
@@ -5445,15 +5507,20 @@ index 0000000000..80de73237a
 +  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 +}
 diff --git a/apps/web/src/lib/sideChatPane.ts b/apps/web/src/lib/sideChatPane.ts
-index 27bcd986a8..0a974d4488 100644
+index 27bcd986a8..fb0142d6a0 100644
 --- a/apps/web/src/lib/sideChatPane.ts
 +++ b/apps/web/src/lib/sideChatPane.ts
-@@ -34,6 +34,8 @@ export interface SideChatParentPanel {
+@@ -34,6 +34,13 @@ export interface SideChatParentPanel {
    readonly hostRef: ScopedThreadRef;
    readonly openToolDiff: (target: ToolCallDiffTarget) => void;
    readonly runShellCommand: (command: string) => void;
 +  /** Optional handler for related threads/subagents when the host is not a full thread route. */
 +  readonly openThread?: (threadRef: ScopedThreadRef) => void;
++  /**
++   * For a host with no panel of its own, as in Working overview's side chat: when set, the
++   * thread's open tabs fill the pane in place of the chat.
++   */
++  readonly showsOwnPanel?: boolean;
  }
  
  /**
@@ -5671,15 +5738,27 @@ index 0000000000..e9966e0bb5
 +});
 diff --git a/apps/web/src/routes/_chat.working.tsx b/apps/web/src/routes/_chat.working.tsx
 new file mode 100644
-index 0000000000..e057ec3c7f
+index 0000000000..2495b4149d
 --- /dev/null
 +++ b/apps/web/src/routes/_chat.working.tsx
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,19 @@
 +import { createFileRoute } from "@tanstack/react-router";
 +
-+import { WorkingOverviewPage } from "../components/working/WorkingOverviewPage";
++import {
++  WorkingOverviewPage,
++  type WorkingOverviewSearch,
++} from "../components/working/WorkingOverviewPage";
++
++const readParam = (value: unknown) =>
++  typeof value === "string" && value.trim() ? value : undefined;
 +
 +export const Route = createFileRoute("/_chat/working")({
++  // The open side chat lives in the URL, so Back from its full view reopens it.
++  validateSearch: (raw: Record<string, unknown>): WorkingOverviewSearch => {
++    const env = readParam(raw.env);
++    const thread = readParam(raw.thread);
++    return env !== undefined && thread !== undefined ? { env, thread } : {};
++  },
 +  component: WorkingOverviewPage,
 +});
 diff --git a/apps/web/src/state/sidebarProviderEntries.ts b/apps/web/src/state/sidebarProviderEntries.ts

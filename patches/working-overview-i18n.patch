@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 091ca4ad5d..4765044fc5 100644
+index 091ca4ad5d..32977571bd 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -117,6 +117,7 @@ index 091ca4ad5d..4765044fc5 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -125,6 +126,8 @@ index 091ca4ad5d..4765044fc5 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -186,10 +189,10 @@ index 091ca4ad5d..4765044fc5 100644
    "86e2b95d33827ca8": "Spracheinstellungen",
    "fb3692e31c480e22": "Audio aufnehmen",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1fd34bbe89..ca268b4151 100644
+index 1fd34bbe89..7230e7900b 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -304,6 +307,7 @@ index 1fd34bbe89..ca268b4151 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -312,6 +316,8 @@ index 1fd34bbe89..ca268b4151 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -373,10 +379,10 @@ index 1fd34bbe89..ca268b4151 100644
    "86e2b95d33827ca8": "Voice settings",
    "fb3692e31c480e22": "Record audio",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97312079..13bbd8da89 100644
+index 6b97312079..d894e4f716 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -491,6 +497,7 @@ index 6b97312079..13bbd8da89 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -499,6 +506,8 @@ index 6b97312079..13bbd8da89 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -560,10 +569,10 @@ index 6b97312079..13bbd8da89 100644
    "86e2b95d33827ca8": "Ajustes de voz",
    "fb3692e31c480e22": "Grabar audio",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 999d7cb5b5..297f688635 100644
+index 999d7cb5b5..e40e3be634 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -678,6 +687,7 @@ index 999d7cb5b5..297f688635 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -686,6 +696,8 @@ index 999d7cb5b5..297f688635 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -747,10 +759,10 @@ index 999d7cb5b5..297f688635 100644
    "86e2b95d33827ca8": "Paramètres vocaux",
    "fb3692e31c480e22": "Enregistrer un son",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8f7e171f89..43ccde4290 100644
+index 8f7e171f89..a073036122 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -865,6 +877,7 @@ index 8f7e171f89..43ccde4290 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -873,6 +886,8 @@ index 8f7e171f89..43ccde4290 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -934,10 +949,10 @@ index 8f7e171f89..43ccde4290 100644
    "86e2b95d33827ca8": "音声設定",
    "fb3692e31c480e22": "録音する",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9ffcc827e..2c74df09f5 100644
+index b9ffcc827e..598bb7b79e 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1052,6 +1067,7 @@ index b9ffcc827e..2c74df09f5 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -1060,6 +1076,8 @@ index b9ffcc827e..2c74df09f5 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -1121,10 +1139,10 @@ index b9ffcc827e..2c74df09f5 100644
    "86e2b95d33827ca8": "음성 설정",
    "fb3692e31c480e22": "오디오 녹음",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fdc32c617..1f53a39082 100644
+index 5fdc32c617..3af510ed88 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1239,6 +1257,7 @@ index 5fdc32c617..1f53a39082 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -1247,6 +1266,8 @@ index 5fdc32c617..1f53a39082 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -1308,10 +1329,10 @@ index 5fdc32c617..1f53a39082 100644
    "86e2b95d33827ca8": "Ustawienia głosu",
    "fb3692e31c480e22": "Nagraj dźwięk",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 83e4a42160..c46a3a6435 100644
+index 83e4a42160..d325486a1d 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1426,6 +1447,7 @@ index 83e4a42160..c46a3a6435 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -1434,6 +1456,8 @@ index 83e4a42160..c46a3a6435 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -1495,10 +1519,10 @@ index 83e4a42160..c46a3a6435 100644
    "86e2b95d33827ca8": "Configurações de voz",
    "fb3692e31c480e22": "Gravar áudio",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index e99bc9f7d3..5602e70159 100644
+index e99bc9f7d3..24c42966f0 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1613,6 +1637,7 @@ index e99bc9f7d3..5602e70159 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -1621,6 +1646,8 @@ index e99bc9f7d3..5602e70159 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -1682,10 +1709,10 @@ index e99bc9f7d3..5602e70159 100644
    "86e2b95d33827ca8": "Настройки голоса",
    "fb3692e31c480e22": "Записать аудио",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 13fac5663b..ce95cf8174 100644
+index 13fac5663b..9c70c72379 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1800,6 +1827,7 @@ index 13fac5663b..ce95cf8174 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -1808,6 +1836,8 @@ index 13fac5663b..ce95cf8174 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",
@@ -1869,10 +1899,10 @@ index 13fac5663b..ce95cf8174 100644
    "86e2b95d33827ca8": "Röstinställningar",
    "fb3692e31c480e22": "Spela in ljud",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 57c66034d0..b40a178f24 100644
+index 57c66034d0..60d5e2a46e 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -1,4 +1,182 @@
+@@ -1,4 +1,185 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1987,6 +2017,7 @@ index 57c66034d0..b40a178f24 100644
 +  "61e21ccb931fccd6": "Resize chat panel",
 +  "e6f49f11fa098e5b": "Back to parent thread",
 +  "03734500b29b2e20": "Loading thread…",
++  "068c4462adcfcdb8": "Show tabs",
 +  "9f5e8aae58a59d86": "Turn off Tab autofill suggestions",
 +  "cf640e53713da038": "Turn on Tab autofill suggestions",
 +  "10117df64e752eff": "Snooze for 1 hour",
@@ -1995,6 +2026,8 @@ index 57c66034d0..b40a178f24 100644
 +  "57ab895e56c38737": "Open full thread view",
 +  "b93fb3329a2a3280": "Close chat panel",
 +  "7c26ecb29766f74f": "Back to parent thread",
++  "a8a06b667bbbff7a": "Back to chat",
++  "c807c3efd28f025e": "Show this thread's files, browser and terminal tabs",
 +  "75dadfadee234e5b": "Next thread needing you (Alt+↓)",
 +  "fd0f414a1650668a": "Tab autofill is on. Press Tab in the empty composer to fill the next message, then Enter to send.",
 +  "0a44efc5135e21e5": "Tab autofill is off. Click to enable predicted next prompts for this environment.",

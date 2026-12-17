@@ -37,8 +37,6 @@ jobs:
           git -C t3code apply \
             ../working-overview/patches/working-overview.patch \
             ../working-overview/patches/working-overview-i18n.patch
-          # T3's trademark policy: a distributed build must not ship its icons.
-          rm t3code/apps/web/public/*.png t3code/apps/web/public/favicon.ico
 
       - uses: voidzero-dev/setup-vp@250f29ce396baf5e8f24498e17c0dfdebabc26eb # v1.15.0
         with:
@@ -57,7 +55,7 @@ jobs:
         run: |
           dist=t3code/apps/web/dist
           find "$dist" -name '*.map' -delete
-          # Deep-link claims for T3's mobile apps; a desktop frontend doesn't use them.
+          # Build metadata and mobile deep-link files; the desktop app doesn't read them.
           rm -r "$dist/.well-known" "$dist/.vite"
           cp t3code/LICENSE "$dist/T3-CODE-LICENSE.txt"
           cp working-overview/LICENSE "$dist/WORKING-OVERVIEW-LICENSE.txt"
@@ -71,8 +69,6 @@ jobs:
         run: |
           tag="t3-v$T3_VERSION"
           notes="Built for T3 Code \`$T3_VERSION\` (upstream commit \`$T3_SHA\`).
-
-          Unofficial add-on, not affiliated with T3 Tools, Inc. T3's logos and icons are replaced with a neutral mark.
 
           Check that the zip came from this build: \`gh attestation verify working-overview.zip --repo $GITHUB_REPOSITORY\`"
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
