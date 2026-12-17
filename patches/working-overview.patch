@@ -1,8 +1,85 @@
+diff --git a/apps/web/index.html b/apps/web/index.html
+index 2326e0f1f3..703bdadb9f 100644
+--- a/apps/web/index.html
++++ b/apps/web/index.html
+@@ -7,8 +7,7 @@
+       content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content"
+     />
+     <meta name="theme-color" content="#000000" />
+-    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+-    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
++    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+     <link rel="manifest" href="/manifest.webmanifest" />
+     <script>
+       (() => {
+@@ -741,7 +740,7 @@
+     <div id="root">
+       <div id="boot-shell">
+         <div id="boot-shell-card" aria-label="T3 Code splash screen">
+-          <img id="boot-shell-logo" src="/apple-touch-icon.png" alt="T3 Code" />
++          <img id="boot-shell-logo" src="/favicon.svg" alt="Working Overview" />
+           <div id="boot-shell-progress" hidden>
+             <p id="boot-shell-progress-title">Finishing update</p>
+             <div id="boot-shell-progress-track" aria-hidden="true">
+diff --git a/apps/web/public/favicon.svg b/apps/web/public/favicon.svg
+new file mode 100644
+index 0000000000..836b860f1e
+--- /dev/null
++++ b/apps/web/public/favicon.svg
+@@ -0,0 +1,4 @@
++<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
++  <rect width="64" height="64" rx="14" fill="#161616"/>
++  <path transform="translate(8 8) scale(2)" d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
++</svg>
+diff --git a/apps/web/public/manifest.webmanifest b/apps/web/public/manifest.webmanifest
+index 26d1c2e0d3..9e3519231e 100644
+--- a/apps/web/public/manifest.webmanifest
++++ b/apps/web/public/manifest.webmanifest
+@@ -1,7 +1,7 @@
+ {
+   "id": "/",
+-  "name": "T3 Code",
+-  "short_name": "T3 Code",
++  "name": "Working Overview",
++  "short_name": "Working Overview",
+   "start_url": "/",
+   "scope": "/",
+   "display": "standalone",
+@@ -9,26 +9,9 @@
+   "theme_color": "#161616",
+   "icons": [
+     {
+-      "src": "/favicon-32x32.png",
+-      "sizes": "32x32",
+-      "type": "image/png"
+-    },
+-    {
+-      "src": "/apple-touch-icon.png",
+-      "sizes": "180x180",
+-      "type": "image/png"
+-    },
+-    {
+-      "src": "/icon-192x192.png",
+-      "sizes": "192x192",
+-      "type": "image/png",
+-      "purpose": "any"
+-    },
+-    {
+-      "src": "/icon-512x512.png",
+-      "sizes": "512x512",
+-      "type": "image/png",
+-      "purpose": "any"
++      "src": "/favicon.svg",
++      "sizes": "any",
++      "type": "image/svg+xml"
+     }
+   ]
+ }
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 470f4cd76b..094d637fef 100644
+index 02a7efb775..7ad214345c 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
-@@ -2924,6 +2924,7 @@ export default function ChatView(props: ChatViewProps) {
+@@ -3008,6 +3008,7 @@ export default function ChatView(props: ChatViewProps) {
      beginLocalDispatch,
      resetLocalDispatch,
      scrollToEnd,
@@ -11,7 +88,7 @@ index 470f4cd76b..094d637fef 100644
    });
    const activeThreadHasCompactableConversation = hasCompactableConversation({
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 0168e41fbd..26e8ccbba2 100644
+index cceb75af9d..02844430f9 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -62,6 +62,7 @@ import {
@@ -22,7 +99,7 @@ index 0168e41fbd..26e8ccbba2 100644
    AppWindowIcon,
    ArrowLeftIcon,
    BotIcon,
-@@ -2032,6 +2033,17 @@ function OpenCommandPaletteDialog(props: {
+@@ -2077,6 +2078,17 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
@@ -41,10 +118,10 @@ index 0168e41fbd..26e8ccbba2 100644
      kind: "action",
      value: "action:usage",
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 2ed4e08721..4e23f33f31 100644
+index 97ecbb49cc..8b357eb263 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -13,8 +13,6 @@ import {
+@@ -12,8 +12,6 @@ import {
  import { discardComposerDraft } from "../lib/discardComposerDraft";
  import { requestCustomSnooze } from "./customSnoozeDialogStore";
  import { useAtomValue } from "@effect/atom-react";
@@ -59,18 +136,18 @@ index 2ed4e08721..4e23f33f31 100644
  } from "../state/entities";
 -import { environmentPresentations } from "../state/presentation";
  import { primaryServerKeybindingsAtom } from "../state/server";
- import { environmentProjects } from "../state/projects";
+ import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
  import { threadEnvironment } from "../state/threads";
-@@ -243,7 +240,7 @@ import {
-   snoozeWakeLabel,
-   type SnoozePreset,
- } from "./Sidebar.snooze";
+@@ -238,7 +235,7 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
+ import { createSidebarListMotion } from "./Sidebar.motion";
+ import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
+ import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
 -import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 +import { sidebarProviderEntriesAtom } from "../state/sidebarProviderEntries";
  import { useStableCallback } from "../hooks/useStableCallback";
  import {
    resolveSidebarRouteReveal,
-@@ -310,55 +307,6 @@ declare module "@tanstack/react-router" {
+@@ -308,55 +305,6 @@ declare module "@tanstack/react-router" {
  
  let nextFileDropNavigationId = 0;
  
@@ -126,7 +203,7 @@ index 2ed4e08721..4e23f33f31 100644
  // Most sidebar renders, such as each environment's reconnect, leave a row's props unchanged.
  const MemoSortableThreadRow = memo(SortableThreadRow);
  
-@@ -394,6 +342,7 @@ function SidebarSortableContext({
+@@ -399,6 +347,7 @@ function SidebarSortableContext({
    );
  }
  
@@ -134,11 +211,54 @@ index 2ed4e08721..4e23f33f31 100644
  const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
  const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
  const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
+diff --git a/apps/web/src/components/T3AppIcon.tsx b/apps/web/src/components/T3AppIcon.tsx
+index 7e3ebef569..afe89c6ce7 100644
+--- a/apps/web/src/components/T3AppIcon.tsx
++++ b/apps/web/src/components/T3AppIcon.tsx
+@@ -1,6 +1,6 @@
+-// The production icon, as GitHub shows the T3 Code app, whatever this build's channel.
+-import appIconUrl from "../../../../assets/prod/t3-black-web-apple-touch-180.png";
++import { AppWindowIcon } from "lucide-react";
+ 
++// Working Overview shows a generic app icon here instead of T3's; see the add-on's README.
+ export function T3AppIcon(props: { readonly className?: string }) {
+-  return <img src={appIconUrl} alt="" className={props.className} />;
++  return <AppWindowIcon aria-hidden className={props.className} />;
+ }
+diff --git a/apps/web/src/components/T3Wordmark.tsx b/apps/web/src/components/T3Wordmark.tsx
+index d0882a5dd6..a41a228081 100644
+--- a/apps/web/src/components/T3Wordmark.tsx
++++ b/apps/web/src/components/T3Wordmark.tsx
+@@ -1,12 +1,19 @@
+ import type { SVGProps } from "react";
+ 
++/** Working Overview replaces T3's wordmark with a neutral mark; see the add-on's README. */
+ export function T3Wordmark(props: SVGProps<SVGSVGElement>) {
+   return (
+-    <svg {...props} viewBox="15.5309 37 94.3941 56.96" xmlns="http://www.w3.org/2000/svg">
+-      <path
+-        d="M33.4509 93V47.56H15.5309V37H64.3309V47.56H46.4109V93H33.4509ZM86.7253 93.96C82.832 93.96 78.9653 93.4533 75.1253 92.44C71.2853 91.3733 68.032 89.88 65.3653 87.96L70.4053 78.04C72.5386 79.5867 75.0186 80.8133 77.8453 81.72C80.672 82.6267 83.5253 83.08 86.4053 83.08C89.6586 83.08 92.2186 82.44 94.0853 81.16C95.952 79.88 96.8853 78.12 96.8853 75.88C96.8853 73.7467 96.0586 72.0667 94.4053 70.84C92.752 69.6133 90.0853 69 86.4053 69H80.4853V60.44L96.0853 42.76L97.5253 47.4H68.1653V37H107.365V45.4L91.8453 63.08L85.2853 59.32H89.0453C95.9253 59.32 101.125 60.8667 104.645 63.96C108.165 67.0533 109.925 71.0267 109.925 75.88C109.925 79.0267 109.099 81.9867 107.445 84.76C105.792 87.48 103.259 89.6933 99.8453 91.4C96.432 93.1067 92.0586 93.96 86.7253 93.96Z"
+-        fill="currentColor"
+-      />
++    <svg
++      {...props}
++      viewBox="0 0 24 24"
++      fill="none"
++      stroke="currentColor"
++      strokeWidth={2.5}
++      strokeLinecap="round"
++      strokeLinejoin="round"
++      xmlns="http://www.w3.org/2000/svg"
++    >
++      <path d="M22 12h-2.48a2 2 0 0 0-1.93 1.46l-2.35 8.36a.25.25 0 0 1-.48 0L9.24 2.18a.25.25 0 0 0-.48 0l-2.35 8.36A2 2 0 0 1 4.49 12H2" />
+     </svg>
+   );
+ }
 diff --git a/apps/web/src/components/ThreadStatusIndicators.tsx b/apps/web/src/components/ThreadStatusIndicators.tsx
-index 04e81bfc63..8e23b80295 100644
+index 75326ea742..832798440f 100644
 --- a/apps/web/src/components/ThreadStatusIndicators.tsx
 +++ b/apps/web/src/components/ThreadStatusIndicators.tsx
-@@ -229,7 +229,7 @@ function changeRequestTerminologyForUrl(url: string | undefined) {
+@@ -239,7 +239,7 @@ function changeRequestTerminologyForUrl(url: string | undefined) {
    return (host ?? sourceControlClients.get(undefined)).changeRequest;
  }
  
@@ -147,7 +267,7 @@ index 04e81bfc63..8e23b80295 100644
    link: ThreadPullRequestLink,
  ): LinkedThreadPullRequestStatus | null {
    const snapshot = link.snapshot;
-@@ -463,17 +463,22 @@ function prStatusLabels(
+@@ -475,17 +475,22 @@ function prStatusLabels(
    }
  }
  
@@ -168,35 +288,36 @@ index 04e81bfc63..8e23b80295 100644
      readonly status: PrStatusIndicator | null;
 +    readonly text?: ThreadPullRequestBadgeText | undefined;
    },
-   resolve: MessageResolver = m,
+   resolve: MessageResolver = mSource,
  ): ThreadPullRequestBadgePresentation | null {
-@@ -489,7 +494,7 @@ function resolveThreadPullRequestBadgePresentation(
+@@ -501,7 +506,7 @@ function resolveThreadPullRequestBadgePresentation(
          changeRequestTermKind(terminology),
          resolve,
        ),
 -      text: badge.layers,
 +      text: text === "full" ? resolve(msg`${{ count: badge.layers }} stacked`) : badge.layers,
+       more: badge.layers - 1,
      };
    }
-   if (number === undefined || url === undefined) return null;
-@@ -512,14 +517,14 @@ function resolveThreadPullRequestBadgePresentation(
+@@ -525,7 +530,7 @@ function resolveThreadPullRequestBadgePresentation(
        Icon: aggregate.Icon,
        toneClassName: aggregate.toneClassName,
        label: moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve),
 -      text: `+${badge.others + 1}`,
 +      text: text === "full" ? `#${number} +${badge.others}` : `+${badge.others + 1}`,
+       more: badge.others,
      };
    }
-   return {
+@@ -533,7 +538,7 @@ function resolveThreadPullRequestBadgePresentation(
      Icon: status?.Icon ?? PullRequestGlyph.pullRequest,
      toneClassName: status?.colorClass ?? "text-muted-foreground",
      label: tooltip,
 -    text: number,
 +    text: text === "full" ? `#${number}` : number,
+     more: 0,
    };
  }
- 
-@@ -535,6 +540,7 @@ export function ThreadPullRequestBadgeControl({
+@@ -550,6 +555,7 @@ export function ThreadPullRequestBadgeControl({
    onOpenList,
    onOpenPullRequest,
    side,
@@ -204,7 +325,7 @@ index 04e81bfc63..8e23b80295 100644
  }: {
    render: ReactElement<{ render?: useRender.RenderProp }>;
    badge: ThreadPullRequestBadge | null;
-@@ -547,9 +553,13 @@ export function ThreadPullRequestBadgeControl({
+@@ -562,9 +568,13 @@ export function ThreadPullRequestBadgeControl({
    onOpenList: () => void;
    onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
    side?: ThreadLinkBadgeSide | undefined;
@@ -220,10 +341,10 @@ index 04e81bfc63..8e23b80295 100644
    return (
      <PullRequestBadge
 diff --git a/apps/web/src/components/chat/useThreadLifecycle.tsx b/apps/web/src/components/chat/useThreadLifecycle.tsx
-index 05e337b343..4bd541107a 100644
+index b354366c1a..1918df2f45 100644
 --- a/apps/web/src/components/chat/useThreadLifecycle.tsx
 +++ b/apps/web/src/components/chat/useThreadLifecycle.tsx
-@@ -147,6 +147,7 @@ interface ThreadLifecycleInput {
+@@ -146,6 +146,7 @@ interface ThreadLifecycleInput {
    readonly beginLocalDispatch: LocalDispatchState["beginLocalDispatch"];
    readonly resetLocalDispatch: LocalDispatchState["resetLocalDispatch"];
    readonly scrollToEnd: (animated?: boolean) => void;
@@ -231,7 +352,7 @@ index 05e337b343..4bd541107a 100644
    readonly persistThreadSettingsForNextTurn: (input: {
      threadId: ThreadId;
      createdAt: string;
-@@ -198,6 +199,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -196,6 +197,7 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
      beginLocalDispatch,
      resetLocalDispatch,
      scrollToEnd,
@@ -239,7 +360,7 @@ index 05e337b343..4bd541107a 100644
      persistThreadSettingsForNextTurn,
    } = input;
    const gt = useGT();
-@@ -258,7 +260,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -256,7 +258,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
      latestRunCompletedAt: activeLatestRun?.completedAt ?? null,
    });
    const activeThreadSettled =
@@ -250,8 +371,8 @@ index 05e337b343..4bd541107a 100644
    const unsettleThreadMutation = useOrchestrationCommand(
      threadEnvironment.unsettle,
      { reportFailure: false },
-@@ -525,6 +529,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
-       toastManager.add({ type: "info", title: m(msg("This thread is no longer available")) });
+@@ -526,6 +530,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+       });
        return;
      }
 +    if (onOpenEmbeddedThread !== undefined) {
@@ -295,7 +416,7 @@ index 32158cb505..c4453fa569 100644
    "/settings/projects": PanelsTopLeftIcon,
    "/settings/keybindings": KeyboardIcon,
 diff --git a/apps/web/src/components/settings/SidebarRowLayoutRow.tsx b/apps/web/src/components/settings/SidebarRowLayoutRow.tsx
-index 13bbeb53fd..6f583e7d51 100644
+index 923cc3bd02..0bd0a35f65 100644
 --- a/apps/web/src/components/settings/SidebarRowLayoutRow.tsx
 +++ b/apps/web/src/components/settings/SidebarRowLayoutRow.tsx
 @@ -50,7 +50,7 @@ import {
@@ -577,7 +698,7 @@ index 0000000000..b4d1c41f7b
 +  );
 +}
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index 71ad04f153..50134a6e4d 100644
+index 4214b17aa4..a714b890f5 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -24,6 +24,7 @@ export type SettingsPath =
@@ -588,7 +709,7 @@ index 71ad04f153..50134a6e4d 100644
    | "/settings/diffs"
    | "/settings/keybindings"
    | "/settings/snap-shot"
-@@ -106,6 +107,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+@@ -107,6 +108,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
    "/settings/general": msg("General"),
    "/settings/appearance": msg("Appearance"),
    "/settings/chat": msg("Chat"),
@@ -596,7 +717,7 @@ index 71ad04f153..50134a6e4d 100644
    "/settings/diffs": msg("Diffs & pull requests"),
    "/settings/keybindings": msg("Keybindings"),
    "/settings/snap-shot": msg("SnapShots"),
-@@ -149,6 +151,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+@@ -150,6 +152,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
        "/settings/general",
        "/settings/appearance",
        "/settings/chat",
@@ -604,7 +725,7 @@ index 71ad04f153..50134a6e4d 100644
        "/settings/diffs",
        "/settings/keybindings",
        "/settings/voice",
-@@ -1694,6 +1697,54 @@ const SETTINGS_SEARCH_ITEMS = [
+@@ -1725,6 +1728,54 @@ const SETTINGS_SEARCH_ITEMS = [
      to: "/settings/archived",
      searchTerms: [msg("restore reopen deleted history projects")],
    },
@@ -659,7 +780,7 @@ index 71ad04f153..50134a6e4d 100644
  ] as const satisfies ReadonlyArray<SettingsSearchItem>;
  
  export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
-@@ -1707,6 +1758,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
+@@ -1738,6 +1789,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
    "/settings/voice": null,
    "/settings/appearance": null,
    "/settings/chat": null,
@@ -668,7 +789,7 @@ index 71ad04f153..50134a6e4d 100644
    "/settings/snap-shot": null,
    "/settings/keybindings": null,
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 13c3bf5c42..34a5173fcd 100644
+index 28c7d064bf..a92ef67bd4 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
 @@ -1,4 +1,10 @@
@@ -683,6 +804,24 @@ index 13c3bf5c42..34a5173fcd 100644
  import type { ReactNode } from "react";
  import { T, useGT } from "gt-react";
  import { memo } from "react";
+@@ -190,7 +196,7 @@ function SidebarBrand({ onBackdrop }: { onBackdrop: boolean }) {
+ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+   return (
+     <span className="inline-flex min-w-0 items-baseline gap-1 text-sm font-medium tracking-tight">
+-      <T3Wordmark aria-label="T3" className="h-[1cap] w-auto shrink-0" />
++      <T3Wordmark aria-hidden className="h-[1cap] w-auto shrink-0" />
+       <span
+         className={cn(
+           "truncate [text-box:trim-both_cap_alphabetic] supports-[text-box:trim-both_cap_alphabetic]:py-1",
+@@ -198,7 +204,7 @@ function SidebarBrandMark({ onBackdrop }: { onBackdrop: boolean }) {
+         )}
+       >
+         {/* oxlint-disable-next-line t3code/no-untranslated-copy -- product wordmark */}
+-        {"Code"}
++        {"Working Overview"}
+       </span>
+     </span>
+   );
 @@ -260,6 +266,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
      void navigate({ to: "/settings" });
    };
@@ -695,7 +834,7 @@ index 13c3bf5c42..34a5173fcd 100644
    const handleUsageClick = () => {
      if (isMobile) {
        setOpenMobile(false);
-@@ -300,6 +311,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+@@ -301,6 +312,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
              label={gt`Settings`}
              onClick={handleSettingsClick}
            />
@@ -708,7 +847,7 @@ index 13c3bf5c42..34a5173fcd 100644
              <SidebarUtilityItem
                icon={<PullRequestGlyph.pullRequest />}
 diff --git a/apps/web/src/components/sidebar/mainAppLocation.ts b/apps/web/src/components/sidebar/mainAppLocation.ts
-index f5309e6808..084c297d44 100644
+index c66671fcf6..8799aaad4a 100644
 --- a/apps/web/src/components/sidebar/mainAppLocation.ts
 +++ b/apps/web/src/components/sidebar/mainAppLocation.ts
 @@ -16,7 +16,8 @@ export function isAppModalPage(pathname: string) {
@@ -1895,10 +2034,10 @@ index 0000000000..64addff039
 +}
 diff --git a/apps/web/src/components/working/WorkingQuickNewThread.tsx b/apps/web/src/components/working/WorkingQuickNewThread.tsx
 new file mode 100644
-index 0000000000..e02f7c78e9
+index 0000000000..9c54782f7f
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingQuickNewThread.tsx
-@@ -0,0 +1,312 @@
+@@ -0,0 +1,314 @@
 +import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 +import {
 +  scopedProjectKey,
@@ -1918,18 +2057,17 @@ index 0000000000..e02f7c78e9
 +} from "@t3tools/contracts";
 +import { resolveProjectSettings } from "@t3tools/shared/projectSettings";
 +import { resolveNewThreadModelSelection } from "@t3tools/shared/usageLimits";
-+import { msg, T, useGT } from "gt-react";
++import { msg, T, useGT, useMessages } from "gt-react";
 +import { PlusIcon, SendHorizontalIcon } from "lucide-react";
 +import { type KeyboardEvent, useRef, useState } from "react";
 +
 +import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
-+import { m } from "../../i18n/messages";
 +import { newMessageId, newThreadId } from "../../lib/utils";
 +import { resolveProjectDefaultProviderModelSelection } from "../../providerInstances";
 +import { appAtomRegistry } from "../../rpc/atomRegistry";
 +import { useProjects, waitForThreadShell } from "../../state/entities";
 +import { environmentServerConfigsAtom } from "../../state/server";
-+import { readEnvironmentScope } from "../../state/session";
++import { useEnvironmentsWithScope } from "../../state/session";
 +import { threadEnvironment } from "../../state/threads";
 +import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 +import { ProjectFavicon } from "../ProjectFavicon";
@@ -1979,6 +2117,7 @@ index 0000000000..e02f7c78e9
 +  readonly onThreadCreated: (threadRef: ScopedThreadRef) => void;
 +}) {
 +  const gt = useGT();
++  const m = useMessages();
 +  const projects = useProjects();
 +  const handleNewThread = useNewThreadHandler();
 +  const startThreadTurn = useOrchestrationCommand(threadEnvironment.startTurn, {
@@ -1990,8 +2129,10 @@ index 0000000000..e02f7c78e9
 +  const [submitting, setSubmitting] = useState(false);
 +  const textareaRef = useRef<HTMLTextAreaElement>(null);
 +
++  // The session can resolve after the first render, so subscribe rather than read it once.
++  const operableEnvironments = useEnvironmentsWithScope(projects, AuthOrchestrationOperateScope);
 +  const availableProjects = projects.filter((project) =>
-+    readEnvironmentScope(project.environmentId, AuthOrchestrationOperateScope),
++    operableEnvironments.has(project.environmentId),
 +  );
 +  const activeProject =
 +    availableProjects.find(
@@ -2213,7 +2354,7 @@ index 0000000000..e02f7c78e9
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawer.tsx b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 new file mode 100644
-index 0000000000..d8fca73916
+index 0000000000..0225b02aa3
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 @@ -0,0 +1,390 @@
@@ -2521,7 +2662,7 @@ index 0000000000..d8fca73916
 +                  size="icon-xs"
 +                  aria-label={gt`Pop out thread window`}
 +                  disabled={shell === null}
-+                  onClick={() => popOutThread(threadRef)}
++                  onClick={() => popOutThread(threadRef, m)}
 +                />
 +              }
 +            >
@@ -3561,15 +3702,15 @@ index 0000000000..2a7f4483ac
 +}
 diff --git a/apps/web/src/components/working/workingOverview.logic.test.ts b/apps/web/src/components/working/workingOverview.logic.test.ts
 new file mode 100644
-index 0000000000..ab7be5a8f5
+index 0000000000..ea229fccad
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.test.ts
-@@ -0,0 +1,655 @@
+@@ -0,0 +1,727 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
++import { mSource } from "gt-react";
 +import { describe, expect, it } from "vite-plus/test";
 +
-+import { m } from "../../i18n/messages";
 +import { makeThreadFixture } from "../../test-fixtures";
 +import {
 +  collectWorkingPullRequests,
@@ -4038,6 +4179,78 @@ index 0000000000..ab7be5a8f5
 +  });
 +});
 +
++describe("threads waiting on work only the user can finish", () => {
++  const signInTask = {
++    kind: "background_task" as const,
++    taskId: "task-sign-in",
++    taskType: "command" as const,
++    description: "Sign in to the registry",
++    needsUserAction: true as const,
++  };
++  const group = (threads: ReadonlyArray<ReturnType<typeof thread>>) =>
++    groupWorkingOverviewThreads({
++      threads,
++      delegatedUnderParent: new Set(),
++      disconnectedEnvironmentIds: new Set(),
++      lastVisitedAt: () => "2026-03-09T11:00:00.000Z",
++      nowMs: NOW_MS,
++    });
++  const needsYou = (id: string, overrides: Parameters<typeof thread>[1] = {}) =>
++    thread(id, {
++      runtime: runtime("running"),
++      hasPendingUserInput: true,
++      pendingBackgroundTasks: [signInTask],
++      ...overrides,
++    });
++
++  it("ranks and counts Needs you like any other request for input", () => {
++    const sections = group([
++      thread("seen-done", { runtime: runtime("idle"), latestRun: completedRun }),
++      needsYou("sign-in"),
++    ]);
++
++    expect(sections.inbox.map((entry) => [entry.thread.id, entry.status.label])).toEqual([
++      ["sign-in", "Needs you"],
++      ["seen-done", "Completed"],
++    ]);
++    expect(countWorkingAttentionThreads(sections)).toBe(1);
++    expect(
++      filterWorkingOverviewByFocus(sections, "attention").inbox.map((entry) => entry.thread.id),
++    ).toEqual(["sign-in"]);
++    expect(findNextAttentionEntry(sections, null)?.thread.id).toBe("sign-in");
++  });
++
++  it("surfaces a subagent that needs the user on its parent", () => {
++    const parent = thread("parent", { runtime: runtime("running") });
++    const sections = group([
++      parent,
++      needsYou("child", {
++        lineage: {
++          parentThreadId: parent.id,
++          relationshipToParent: "subagent",
++          rootThreadId: parent.id,
++        },
++      }),
++    ]);
++
++    expect(countWorkingAttentionThreads(sections)).toBe(1);
++    expect(findNextAttentionEntry(sections, null)?.thread.id).toBe("parent");
++  });
++
++  it("still counts its checkout as in use", () => {
++    const sections = group([needsYou("sign-in"), thread("busy", { runtime: runtime("running") })]);
++    const key = `${sections.inbox[0]!.thread.environmentId}:${sections.inbox[0]!.thread.projectId}`;
++
++    expect(
++      detectWorkingCheckoutCollisions({
++        sections,
++        projectWorkspaceRoots: new Map([[key, "/repo"]]),
++        projectNames: new Map(),
++      })[0]?.entries.map((entry) => entry.thread.id),
++    ).toEqual(["sign-in", "busy"]);
++  });
++});
++
 +describe("extractLiveThreadDetail & detectWorkingCheckoutCollisions", () => {
 +  const item = (ordinal: number, fields: Record<string, unknown>) =>
 +    ({ ordinal, ...fields }) as never;
@@ -4057,7 +4270,7 @@ index 0000000000..ab7be5a8f5
 +          plans: [],
 +        },
 +        "Pending Approval",
-+        m,
++        mSource,
 +      ),
 +    ).toEqual({ text: "Approve: Run db migration", isLiveActivity: false });
 +
@@ -4074,7 +4287,7 @@ index 0000000000..ab7be5a8f5
 +          plans: [],
 +        },
 +        "Working",
-+        m,
++        mSource,
 +      ),
 +    ).toEqual({
 +      text: "Running: vp test run workingOverview.logic.test.ts",
@@ -4094,7 +4307,7 @@ index 0000000000..ab7be5a8f5
 +          ],
 +        },
 +        "Plan Ready",
-+        m,
++        mSource,
 +      ),
 +    ).toEqual({ text: "Plan ready: Roll out token cache", isLiveActivity: false });
 +  });
@@ -4222,10 +4435,10 @@ index 0000000000..ab7be5a8f5
 +});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..bdc0759481
+index 0000000000..9a3dbd351c
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,870 @@
+@@ -0,0 +1,877 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -4299,6 +4512,7 @@ index 0000000000..bdc0759481
 +const ATTENTION_LABELS: ReadonlySet<string> = new Set([
 +  "Pending Approval",
 +  "Awaiting Input",
++  "Needs you",
 +  "Failed",
 +  "Plan Ready",
 +]);
@@ -4307,6 +4521,7 @@ index 0000000000..bdc0759481
 +const CHILD_ATTENTION_LABELS: ReadonlySet<string> = new Set([
 +  "Pending Approval",
 +  "Awaiting Input",
++  "Needs you",
 +  "Plan Ready",
 +]);
 +
@@ -4329,6 +4544,7 @@ index 0000000000..bdc0759481
 +    case "Pending Approval":
 +      return 5;
 +    case "Awaiting Input":
++    case "Needs you":
 +      return 4;
 +    case "Failed":
 +      return 3;
@@ -4927,7 +5143,11 @@ index 0000000000..bdc0759481
 +): boolean {
 +  if (section === "working") return true;
 +  if (section === "inbox") {
-+    return entry.status.label === "Pending Approval" || entry.status.label === "Awaiting Input";
++    return (
++      entry.status.label === "Pending Approval" ||
++      entry.status.label === "Awaiting Input" ||
++      entry.status.label === "Needs you"
++    );
 +  }
 +  return false;
 +}
