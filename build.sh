@@ -46,7 +46,16 @@ STAGING_DIR=""
 BACKUP_DIR=""
 cleanup() {
   [ -n "$STAGING_DIR" ] && rm -rf "$STAGING_DIR"
-  [ -n "$BACKUP_DIR" ] && rm -rf "$BACKUP_DIR"
+  if [ -n "$BACKUP_DIR" ] && [ -e "$BACKUP_DIR" ]; then
+    # Interrupted between moving the old build aside and installing the new
+    # one: put the previous build back instead of deleting it.
+    if [ ! -e "$INSTALL_DIR" ]; then
+      mv "$BACKUP_DIR" "$INSTALL_DIR" || printf 'warning: previous build left at %s\n' "$BACKUP_DIR" >&2
+    else
+      rm -rf "$BACKUP_DIR"
+    fi
+  fi
+  return 0
 }
 trap cleanup EXIT
 trap 'exit 130' HUP INT TERM
