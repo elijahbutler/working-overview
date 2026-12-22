@@ -3781,10 +3781,10 @@ index 0000000000..17f6d0df39
 +}
 diff --git a/apps/web/src/components/working/WorkingSummaries.tsx b/apps/web/src/components/working/WorkingSummaries.tsx
 new file mode 100644
-index 0000000000..aa43ff7167
+index 0000000000..4606e27a32
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingSummaries.tsx
-@@ -0,0 +1,390 @@
+@@ -0,0 +1,396 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import {
@@ -3820,7 +3820,14 @@ index 0000000000..aa43ff7167
 +  summaryThreads,
 +} from "./summaryCard";
 +import { useSummaryClient } from "./summaryClient";
-+import { exclusive, repeat, shortReason, sweepDue, sweepHelpers } from "./summaryEngine";
++import {
++  exclusive,
++  repeat,
++  shortReason,
++  sweepDue,
++  sweepHelpers,
++  sweepPending,
++} from "./summaryEngine";
 +import {
 +  budgetNote,
 +  liveNote,
@@ -3834,7 +3841,6 @@ index 0000000000..aa43ff7167
 +import {
 +  dropLegacyResults,
 +  readBudget,
-+  readOwned,
 +  readPreference,
 +  useSummaryCache,
 +  useSummaryPreference,
@@ -4023,7 +4029,7 @@ index 0000000000..aa43ff7167
 +    tick();
 +    const stop = repeat((stop) => {
 +      // Without consent nothing new starts, so the last leftover ends the work.
-+      if (!consent && !commands.owned().length) stop();
++      if (!consent && !sweepPending(commands)) stop();
 +      else return process();
 +    });
 +    return () => {
@@ -4048,13 +4054,13 @@ index 0000000000..aa43ff7167
 +  useEffect(() => {
 +    try {
 +      dropLegacyResults(id);
-+      if (!sweep || !navigator.locks || !readOwned(id).length) return;
++      if (!sweep || !navigator.locks || !sweepPending(latest())) return;
 +    } catch {
 +      return;
 +    }
 +    return repeat((stop) => {
 +      const commands = latest();
-+      if (!commands.owned().length) stop();
++      if (!sweepPending(commands)) stop();
 +      else if (sweepDue(commands))
 +        return exclusive(
 +          () => sweepHelpers(commands),
@@ -6787,10 +6793,10 @@ index 0000000000..e2c158337a
 +}
 diff --git a/apps/web/src/components/working/summaryEngine.test.ts b/apps/web/src/components/working/summaryEngine.test.ts
 new file mode 100644
-index 0000000000..81a6fe9097
+index 0000000000..c5632c6e72
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryEngine.test.ts
-@@ -0,0 +1,537 @@
+@@ -0,0 +1,616 @@
 +import {
 +  EnvironmentId,
 +  MessageId,
@@ -6810,6 +6816,7 @@ index 0000000000..81a6fe9097
 +  type SweepBackoff,
 +  sweepDue,
 +  sweepHelpers,
++  sweepPending,
 +} from "./summaryEngine";
 +import { helperId, helperMessageId, helperTitle } from "./summaryHelper";
 +import { evidence, minute, off } from "./summaryLogic";
@@ -6905,6 +6912,23 @@ index 0000000000..81a6fe9097
 +    controller,
 +    ready: ready.promise,
 +    run: () => runSummary(commands, id, project, selection, input, controller.signal),
++  };
++}
++
++/** One origin-wide lock: `ifAvailable` gives up while it is held, a plain request waits its turn. */
++function webLocks() {
++  let held = 0;
++  let tail: Promise<unknown> = Promise.resolve();
++  type Task = (lock: object | null) => unknown;
++  return {
++    request(_name: string, first: { ifAvailable: boolean } | Task, second?: Task) {
++      const task = typeof first === "function" ? first : second!;
++      if (typeof first !== "function" && held) return Promise.resolve(task(null));
++      held += 1;
++      const run = tail.then(() => task({})).finally(() => (held -= 1));
++      tail = run.catch(() => undefined);
++      return run;
++    },
 +  };
 +}
 +
@@ -7016,8 +7040,10 @@ index 0000000000..81a6fe9097
 +  });
 +
 +  it("stops a late launch at once, without the lock, and leaves it owned for the sweep", async () => {
-+    const request = vi.fn();
-+    vi.stubGlobal("navigator", { locks: { request } });
++    const locks = webLocks();
++    vi.stubGlobal("navigator", { locks });
++    const other = Promise.withResolvers<void>();
++    void locks.request("working-summary:v1", () => other.promise);
 +    const launch = Promise.withResolvers<void>();
 +    const { commands, controller, run } = fake({ start: () => launch.promise });
 +    const result = run();
@@ -7030,10 +7056,13 @@ index 0000000000..81a6fe9097
 +    expect(commands.interrupt).not.toHaveBeenCalled();
 +    launch.resolve();
 +    await vi.waitFor(() => expect(commands.interrupt).toHaveBeenCalledExactlyOnceWith(id));
-+    expect(request).not.toHaveBeenCalled();
++    expect(commands.claim).not.toHaveBeenCalled();
 +    expect(commands.inspect).not.toHaveBeenCalled();
 +    expect(commands.remove).not.toHaveBeenCalled();
 +    expect(commands.watch).not.toHaveBeenCalled();
++    other.resolve();
++    await vi.waitFor(() => expect(commands.claim).toHaveBeenCalledExactlyOnceWith(id));
++    await vi.waitFor(() => expect(sweepDue(commands, new Map())).toBe(true));
 +    await sweepHelpers(commands, new Map());
 +    expect(commands.remove).toHaveBeenCalledExactlyOnceWith(id);
 +  });
@@ -7099,6 +7128,7 @@ index 0000000000..81a6fe9097
 +  async function tabs() {
 +    vi.useFakeTimers();
 +    vi.setSystemTime(0);
++    vi.stubGlobal("navigator", { locks: webLocks() });
 +    vi.resetModules();
 +    const launcher = await import("./summaryEngine");
 +    vi.resetModules();
@@ -7122,7 +7152,12 @@ index 0000000000..81a6fe9097
 +    return {
 +      commands,
 +      owned,
-+      sweep: () => sweeper.sweepHelpers(commands, backoff),
++      pending: () => launcher.sweepPending(commands),
++      sweep: () =>
++        sweeper.exclusive(
++          () => sweeper.sweepHelpers(commands, backoff),
++          () => {},
++        ),
 +      async land() {
 +        made = true;
 +        launch.resolve();
@@ -7149,13 +7184,33 @@ index 0000000000..81a6fe9097
 +    await sweep();
 +    expect([...owned]).toEqual([]);
 +    await land();
-+    expect([...owned]).toEqual([id]);
-+    expect(vi.mocked(commands.claim).mock.invocationCallOrder[0]).toBeLessThan(
-+      vi.mocked(commands.interrupt).mock.invocationCallOrder[0] ?? 0,
-+    );
++    await vi.waitFor(() => expect([...owned]).toEqual([id]));
 +    await sweep();
 +    expect(commands.remove).toHaveBeenCalledExactlyOnceWith(id);
 +    expect([...owned]).toEqual([]);
++  });
++
++  it("keeps a late launch owned when the other tab's absent read answers after it", async () => {
++    const { commands, owned, sweep, land, pending } = await tabs();
++    await sweep();
++    vi.advanceTimersByTime(minute);
++    const answer = Promise.withResolvers<boolean>();
++    vi.mocked(commands.exists).mockImplementationOnce(() => answer.promise);
++    const stale = sweep();
++    await vi.waitFor(() => expect(commands.exists).toHaveBeenCalledTimes(2));
++    // Stopped at once, while the other tab still holds the lock.
++    await land();
++    expect(commands.claim).not.toHaveBeenCalled();
++    answer.resolve(false);
++    await stale;
++    expect(commands.release).toHaveBeenCalledExactlyOnceWith(id);
++    await vi.waitFor(() => expect([...owned]).toEqual([id]));
++    expect(pending()).toBe(true);
++    await sweep();
++    expect(commands.inspect).toHaveBeenCalledExactlyOnceWith(id);
++    expect(commands.remove).toHaveBeenCalledExactlyOnceWith(id);
++    expect([...owned]).toEqual([]);
++    expect(pending()).toBe(false);
 +  });
 +});
 +
@@ -7177,6 +7232,36 @@ index 0000000000..81a6fe9097
 +    expect(body).toHaveBeenCalledOnce();
 +    expect(warn).toHaveBeenCalledOnce();
 +    warn.mockRestore();
++  });
++
++  it("keeps going while a launch is unanswered, even with nothing owned", async () => {
++    vi.useFakeTimers();
++    vi.stubGlobal("navigator", { locks: webLocks() });
++    const owned = new Set<string>();
++    const launch = Promise.withResolvers<void>();
++    const { commands, controller, run } = fake({
++      start: () => launch.promise,
++      owned: () => [...owned],
++      claim: (thread) => void owned.add(thread),
++    });
++    const result = run();
++    controller.abort();
++    await expect(result).rejects.toThrow();
++    let ticks = 0;
++    const stop = repeat((stop) => {
++      ticks += 1;
++      if (!sweepPending(commands)) stop();
++    });
++    await vi.advanceTimersByTimeAsync(10000);
++    expect(ticks).toBe(5);
++    launch.resolve();
++    await vi.advanceTimersByTimeAsync(2000);
++    expect([...owned]).toEqual([id]);
++    expect(ticks).toBe(6);
++    owned.clear();
++    await vi.advanceTimersByTimeAsync(10000);
++    expect(ticks).toBe(7);
++    stop();
 +  });
 +
 +  it("runs until the body stops it", async () => {
@@ -7330,10 +7415,10 @@ index 0000000000..81a6fe9097
 +});
 diff --git a/apps/web/src/components/working/summaryEngine.ts b/apps/web/src/components/working/summaryEngine.ts
 new file mode 100644
-index 0000000000..3fb462d115
+index 0000000000..621c66d76e
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryEngine.ts
-@@ -0,0 +1,302 @@
+@@ -0,0 +1,307 @@
 +import * as Schema from "effect/Schema";
 +import {
 +  type ModelSelection,
@@ -7455,6 +7540,10 @@ index 0000000000..3fb462d115
 +    .filter((id) => !launching.has(id) && Date.now() >= (backoff.get(id)?.at ?? 0))
 +    .map((id) => ThreadId.make(id));
 +
++/** Whether a loop still has work: a recorded helper, or a launch that may yet record one again. */
++export const sweepPending = (client: HelperClient) =>
++  launching.size > 0 || client.owned().length > 0;
++
 +/** Whether a sweep has a leftover to try now. */
 +export const sweepDue = (client: HelperClient, backoff = sweepBackoff) =>
 +  dueHelpers(client, backoff).length > 0;
@@ -7506,6 +7595,7 @@ index 0000000000..3fb462d115
 +  return stop;
 +}
 +
++const lockName = "working-summary:v1";
 +let locked = false;
 +/**
 + * One task per tab and origin. Without Web Locks (an insecure page) nothing runs at all: another
@@ -7519,7 +7609,7 @@ index 0000000000..3fb462d115
 +  }
 +  locked = true;
 +  try {
-+    await navigator.locks.request("working-summary:v1", { ifAvailable: true }, async (lock) => {
++    await navigator.locks.request(lockName, { ifAvailable: true }, async (lock) => {
 +      if (lock) await task();
 +      else busy();
 +    });
@@ -7564,17 +7654,17 @@ index 0000000000..3fb462d115
 +      .then(
 +        async () => {
 +          launched = true;
-+          launching.delete(id);
 +          // An acknowledgement after an abort: stop our run now, without waiting for the lock.
-+          // The sweep deletes the thread, so another tab's release of the record is undone first.
 +          if (closed) {
-+            try {
-+              client.claim(id);
-+            } finally {
-+              await client.interrupt(id).catch(() => undefined);
-+            }
++            // The record is written again in turn, so a sweep that read the thread as absent
++            // releases first. Until then the id stays in `launching`, which keeps the loop alive.
++            const reclaimed = navigator.locks
++              .request(lockName, () => client.claim(id))
++              .finally(() => launching.delete(id));
++            await Promise.all([client.interrupt(id).catch(() => undefined), reclaimed]);
 +            return;
 +          }
++          launching.delete(id);
 +          unsubscribe = client.watch(id, (update) => {
 +            if (closed || cancelled) return;
 +            if (update.pauseUntil) {
