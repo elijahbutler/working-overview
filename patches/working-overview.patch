@@ -977,10 +977,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..ce98aebae0
+index 0000000000..0e6981ac0d
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,522 @@
+@@ -0,0 +1,530 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -1021,7 +1021,11 @@ index 0000000000..ce98aebae0
 +import { BLOCKER_LABELS, syncAgeLabel, workingHealthLabel } from "./WorkingPullRequests";
 +import { CardSummaries } from "./WorkingSummaries";
 +import type { WorkingTaskListGroup, WorkingTaskRow } from "./workingTaskList";
-+import { workingPullRequestLinks, type WorkingTaskGroupId } from "./workingTasks";
++import {
++  workingPullRequestKey,
++  workingPullRequestLinks,
++  type WorkingTaskGroupId,
++} from "./workingTasks";
 +import {
 +  rowTiming,
 +  StatusLabel,
@@ -1070,7 +1074,7 @@ index 0000000000..ce98aebae0
 +  onToggleGroup: (id: WorkingTaskGroupId) => void;
 +  /** The project cards, for the optional AI summaries. */
 +  cards: readonly WorkingHomeCard[];
-+  /** The threads whose latest run is read for a report. */
++  /** The threads whose completed runs are read for reports. */
 +  reportThreads: ReadonlyArray<SidebarThreadSummary>;
 +  reportThreadsTruncated: boolean;
 +  outcomes: ReadonlyMap<string, WorkingOutcome>;
@@ -1100,6 +1104,10 @@ index 0000000000..ce98aebae0
 +  const m = useMessages();
 +  const unread = props.reportThreads.filter((thread) => !props.outcomes.has(outcomeKey(thread)));
 +  const pending = unread.filter((thread) => !timedOut.has(outcomeKey(thread)));
++  // A thread's loaded history can end before its earliest reports.
++  const partial = props.reportThreads.some(
++    (thread) => props.outcomes.get(outcomeKey(thread))?.partial,
++  );
 +  const ago = (ms: number) => {
 +    const elapsed = formatElapsedDurationLabel(new Date(ms).toISOString(), props.nowMs, m);
 +    return props.nowMs - ms < 60000 || !elapsed ? m(msg("just now")) : m(msg`${{ elapsed }} ago`);
@@ -1113,7 +1121,7 @@ index 0000000000..ce98aebae0
 +        ? gt`Connecting to your machines`
 +        : pending.length
 +          ? gt`Reading agent reports…`
-+          : unread.length || props.reportThreadsTruncated
++          : unread.length || partial || props.reportThreadsTruncated
 +            ? gt`Some agent reports not loaded`
 +            : null;
 +  const status = note ?? (empty ? gt`No open tasks` : null);
@@ -1408,15 +1416,15 @@ index 0000000000..ce98aebae0
 +  readonly pr: WorkingPullRequest<SidebarThreadSummary> | undefined;
 +}
 +
-+const chipKey = (url: string) => (workingPullRequestLinks([url])[0]?.url ?? url).toLowerCase();
-+
 +function RowPullRequests({ row, home }: { row: WorkingTaskRow; home: HomeProps }) {
 +  let pullRequests: ReadonlyArray<ChipInput>;
 +  if (row.kind === "task") {
-+    const known = new Map(home.pullRequests.map((pr) => [chipKey(pr.link.url), pr] as const));
++    const known = new Map(
++      home.pullRequests.map((pr) => [workingPullRequestKey(pr.link.url), pr] as const),
++    );
 +    pullRequests = workingPullRequestLinks(row.task.links).map((link) => ({
 +      ...link,
-+      pr: known.get(chipKey(link.url)),
++      pr: known.get(workingPullRequestKey(link.url)),
 +    }));
 +  } else {
 +    pullRequests = row.pullRequests.map((pr) => ({
@@ -1505,10 +1513,10 @@ index 0000000000..ce98aebae0
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..68303947ff
+index 0000000000..de0d1e628d
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1702 @@
+@@ -0,0 +1,1693 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1583,9 +1591,6 @@ index 0000000000..68303947ff
 +import {
 +  allocateWorkingLiveSlots,
 +  buildWorkingHomeCards,
-+  capWorkingHomeList,
-+  HOME_FINISHED_CAP,
-+  homeFinishedThreads,
 +  buildWorkingTriageQueue,
 +  classifyWorkingRowNews,
 +  collectWorkingDecisions,
@@ -1629,7 +1634,11 @@ index 0000000000..68303947ff
 +} from "./workingOverview.logic";
 +import { WorkingHome } from "./WorkingHome";
 +import { cachedOutcomes, outcomeKey, subscribeOutcomes } from "./workingOutcomes";
-+import { buildWorkingTaskList, workingReportCandidates } from "./workingTaskList";
++import {
++  buildWorkingTaskList,
++  workingHomeQueueSections,
++  workingReportCandidates,
++} from "./workingTaskList";
 +import type { WorkingTaskGroupId } from "./workingTasks";
 +import { WorkingPullRequests } from "./WorkingPullRequests";
 +import { quickStartProjects, WorkingQuickNewThread } from "./WorkingQuickNewThread";
@@ -1917,18 +1926,24 @@ index 0000000000..68303947ff
 +  const filtered = filterWorkingOverviewByFocus(searchedSections, focusFilter);
 +  const pullRequests = prefs.showPullRequests ? collectWorkingPullRequests(filtered, home) : [];
 +  const cards = home ? buildWorkingHomeCards(filtered, folderGroups, pullRequests, nowMs) : [];
-+  // Home's fallback Next queue must never open an older, hidden inbox completion.
-+  const listed = new Set(
-+    cards.flatMap((card) =>
-+      homeFinishedThreads(capWorkingHomeList(card.finished, HOME_FINISHED_CAP, false).shown),
-+    ),
-+  );
-+  const sections = home
-+    ? {
-+        ...filtered,
-+        inbox: filtered.inbox.filter((entry) => entryNeedsAttention(entry) || listed.has(entry)),
-+      }
-+    : filtered;
++  // Reports are read while Home is open, and stay cached across tab switches.
++  const outcomes = useSyncExternalStore(subscribeOutcomes, cachedOutcomes, cachedOutcomes);
++  const reportThreads = workingReportCandidates(home ? threads : [], disconnectedEnvironmentIds);
++  const taskGroups = home
++    ? buildWorkingTaskList({
++        reports: [...outcomes.values()].flatMap((outcome) => outcome.reports ?? []),
++        threads,
++        disconnectedEnvironmentIds,
++        groups: folderGroups,
++        decisions: collectWorkingDecisions(filtered),
++        cards,
++        stepsOf: (thread) => outcomes.get(outcomeKey(thread))?.steps,
++        nowMs,
++      })
++    : [];
++  const homeRows = taskGroups.flatMap((group) => (isHomeGroupOpen(group.id) ? group.rows : []));
++  // Home's fallback Next queue must never open an inbox thread no visible row shows.
++  const sections = home ? workingHomeQueueSections(filtered, homeRows) : filtered;
 +  // One decision model: the badge counts the decisions the "Needs you" filter shows, and Next,
 +  // Alt+↓ and auto-advance walk the visible queue.
 +  const attentionCount = collectWorkingDecisions(searchedSections).length;
@@ -1961,22 +1976,6 @@ index 0000000000..68303947ff
 +  // The drawer thread's shell, to confirm a recorded settle or snooze actually took.
 +  const drawerShell = useQuietThreadShell(openDrawer?.ref ?? null);
 +  const triageQueue = buildWorkingTriageQueue(sections);
-+  // Reports are read while Home is open, and stay cached across tab switches.
-+  const outcomes = useSyncExternalStore(subscribeOutcomes, cachedOutcomes, cachedOutcomes);
-+  const reportThreads = workingReportCandidates(home ? threads : [], disconnectedEnvironmentIds);
-+  const taskGroups = home
-+    ? buildWorkingTaskList({
-+        reports: [...outcomes.values()].flatMap((outcome) => outcome.report ?? []),
-+        threads,
-+        disconnectedEnvironmentIds,
-+        groups: folderGroups,
-+        decisions: collectWorkingDecisions(sections),
-+        cards,
-+        stepsOf: (thread) => outcomes.get(outcomeKey(thread))?.steps,
-+        nowMs,
-+      })
-+    : [];
-+  const homeRows = taskGroups.flatMap((group) => (isHomeGroupOpen(group.id) ? group.rows : []));
 +  const triageQueueOrder = triageQueue.map((item) => item.key);
 +  const runningCount = searchedSections.working.length;
 +
@@ -9690,26 +9689,19 @@ index 0000000000..6484f99042
 +}
 diff --git a/apps/web/src/components/working/workingOutcomes.ts b/apps/web/src/components/working/workingOutcomes.ts
 new file mode 100644
-index 0000000000..a964972c72
+index 0000000000..a2b22f2950
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOutcomes.ts
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,104 @@
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import { appAtomRegistry } from "../../rpc/atomRegistry";
 +import { environmentThreadDetails } from "../../state/threads";
 +import type { SidebarThreadSummary } from "../../types";
-+import { redact } from "./summaryLogic";
-+import {
-+  extractWorkingOutcome,
-+  finalRunText,
-+  rememberWorkingOutcome,
-+  type WorkingOutcome,
-+} from "./workingOverview.logic";
-+import { extractWorkingReport, stripWorkingLog } from "./workingTasks";
++import type { WorkingOutcome } from "./workingOverview.logic";
++import { outcomeKey, readThreadOutcome, rememberThreadOutcome } from "./workingRunReads";
 +
++export { outcomeKey };
 +export const MAX_OUTCOME_READS = 2;
-+export const outcomeKey = (thread: SidebarThreadSummary) =>
-+  JSON.stringify([thread.environmentId, thread.id, thread.latestRun?.runId]);
 +let cache: ReadonlyMap<string, WorkingOutcome> = new Map();
 +export const cachedOutcomes = () => cache;
 +const cacheListeners = new Set<() => void>();
@@ -9735,12 +9727,12 @@ index 0000000000..a964972c72
 +    if (active >= MAX_OUTCOME_READS) return;
 +    if (job.stop) continue;
 +    active++;
-+    const { environmentId, id, latestRun } = job.thread;
-+    const atom = environmentThreadDetails.threadAtom(scopeThreadRef(environmentId, id));
++    const ref = scopeThreadRef(job.thread.environmentId, job.thread.id);
++    const atom = environmentThreadDetails.threadAtom(ref);
 +    const finish = (outcome: WorkingOutcome | null) => {
 +      if (jobs.get(key) !== job) return;
 +      if (outcome) {
-+        cache = rememberWorkingOutcome(cache, key, outcome, 300);
++        cache = rememberThreadOutcome(cache, job.thread, outcome, 300);
 +        for (const listener of cacheListeners) listener();
 +      }
 +      job.stop?.();
@@ -9749,31 +9741,10 @@ index 0000000000..a964972c72
 +    const read = () => {
 +      if (jobs.get(key) !== job) return;
 +      const projection = appAtomRegistry.get(atom)?.projection;
-+      const run =
-+        latestRun &&
-+        projection?.runs.find((run) => run.id === latestRun.runId && run.status === "completed");
-+      if (projection && run) {
-+        const text = finalRunText(projection.turnItems, latestRun.runId);
-+        // The report is read from the whole message; what people read leaves it out.
-+        const entries = extractWorkingReport(run.output?.value, text);
-+        const readable = stripWorkingLog(text);
-+        finish({
-+          ...extractWorkingOutcome(readable),
-+          excerpt: redact(readable).slice(0, 600),
-+          ...(entries
-+            ? {
-+                report: {
-+                  environmentId,
-+                  projectId: job.thread.projectId,
-+                  threadId: id,
-+                  runId: latestRun.runId,
-+                  completedAt: latestRun.completedAt ?? latestRun.requestedAt ?? "",
-+                  entries,
-+                },
-+              }
-+            : {}),
-+        });
-+      }
++      if (!projection) return;
++      const history = appAtomRegistry.get(environmentThreadDetails.historyAtom(ref));
++      const outcome = readThreadOutcome(job.thread, projection, history, cache);
++      if (outcome) finish(outcome);
 +    };
 +    const unsubscribe = appAtomRegistry.subscribe(atom, read);
 +    const timer = setTimeout(() => finish(null), 10000);
@@ -12266,10 +12237,10 @@ index 0000000000..02180a601b
 +});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..a4128d0331
+index 0000000000..a613d89c57
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,2121 @@
+@@ -0,0 +1,2123 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -14123,7 +14094,7 @@ index 0000000000..a4128d0331
 +  }
 +}
 +
-+const pullRequestActivityMs = ({ link }: WorkingPullRequest<EnvironmentThreadShell>) =>
++export const pullRequestActivityMs = ({ link }: WorkingPullRequest<EnvironmentThreadShell>) =>
 +  timestampMs(link.snapshot.mergedAt ?? link.snapshot.updatedAt ?? link.linkedAt);
 +
 +export function buildWorkingHomeCards(
@@ -14216,8 +14187,10 @@ index 0000000000..a4128d0331
 +  readonly excerpt?: string;
 +  readonly line: string | null;
 +  readonly steps: readonly string[];
-+  /** The run's working-log report, when it has a valid one. */
-+  readonly report?: WorkingRunReport;
++  /** The working-log reports of the thread's completed runs, as far as they are known. */
++  readonly reports?: ReadonlyArray<WorkingRunReport>;
++  /** The thread's loaded history ends before its start, so earlier reports may be missing. */
++  readonly partial?: boolean;
 +}
 +
 +const LIST_BULLET = /^(?:[-*+•]|\d+[.)])\s+(.+)$/;
@@ -14519,12 +14492,229 @@ index 0000000000..80de73237a
 +export function useWorkingOverviewPreferences(): WorkingOverviewPreferences {
 +  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 +}
+diff --git a/apps/web/src/components/working/workingRunReads.test.ts b/apps/web/src/components/working/workingRunReads.test.ts
+new file mode 100644
+index 0000000000..dbac0a0f3f
+--- /dev/null
++++ b/apps/web/src/components/working/workingRunReads.test.ts
+@@ -0,0 +1,113 @@
++import {
++  EnvironmentId,
++  type OrchestrationV2ThreadProjection,
++  ProjectId,
++  RunId,
++  ThreadId,
++} from "@t3tools/contracts";
++import * as DateTime from "effect/DateTime";
++import { describe, expect, it } from "vite-plus/test";
++
++import { makeThreadFixture } from "../../test-fixtures";
++import type { WorkingOutcome } from "./workingOverview.logic";
++import { outcomeKey, readThreadOutcome, rememberThreadOutcome } from "./workingRunReads";
++
++type Status = "completed" | "failed" | "running" | "rolled_back";
++const at = (hour: number) => `2026-03-09T0${hour}:00:00.000Z`;
++const run = (hour: number, status: Status = "completed") => ({
++  id: RunId.make(`run-${hour}`),
++  status,
++  requestedAt: DateTime.makeUnsafe(at(hour)),
++  completedAt: DateTime.makeUnsafe(at(hour)),
++});
++const message = (hour: number) => ({
++  type: "assistant_message",
++  runId: RunId.make(`run-${hour}`),
++  status: "completed",
++  streaming: false,
++  ordinal: hour,
++  text: `Reply ${hour}\n\n\`\`\`working-log\n${JSON.stringify({
++    version: 1,
++    entries: [{ id: `task-${hour}`, kind: "next", title: "t", status: "open" }],
++  })}\n\`\`\``,
++});
++const thread = (id: string, hour: number, status: "completed" | "failed" | "running") =>
++  makeThreadFixture({
++    id: ThreadId.make(id),
++    environmentId: EnvironmentId.make("mac"),
++    projectId: ProjectId.make("web"),
++    latestRun: {
++      runId: RunId.make(`run-${hour}`),
++      status,
++      requestedAt: at(hour),
++      startedAt: at(hour),
++      completedAt: status === "running" ? null : at(hour),
++      assistantMessageId: null,
++    },
++  });
++type Loaded = Pick<OrchestrationV2ThreadProjection, "runs" | "turnItems">;
++const loaded = (runs: ReturnType<typeof run>[], turnItems: ReturnType<typeof message>[] = []) =>
++  // Only the fields a read looks at.
++  ({ runs, turnItems }) as unknown as Loaded;
++const whole = { hasMoreHistory: false };
++const tasksOf = (outcome: WorkingOutcome | null) =>
++  outcome?.reports?.map((report) => report.entries[0]?.id).toSorted();
++
++describe("Home report reads", () => {
++  it("reads every completed run the loaded history holds, whatever the latest run did", () => {
++    const history = loaded(
++      [run(1), run(2), run(3, "failed")],
++      [message(1), message(2), message(3)],
++    );
++    const failed = readThreadOutcome(thread("failed", 3, "failed"), history, whole, new Map());
++    expect(tasksOf(failed)).toEqual(["task-1", "task-2"]);
++    expect(failed).toMatchObject({ line: null, steps: [], excerpt: "", partial: false });
++    expect(failed?.reports?.[0]?.completedAt).toBe(at(1));
++
++    const completed = readThreadOutcome(
++      thread("completed", 2, "completed"),
++      history,
++      whole,
++      new Map(),
++    );
++    expect(completed?.excerpt).toBe("Reply 2");
++    expect(tasksOf(completed)).toEqual(["task-1", "task-2"]);
++  });
++
++  it("waits for the latest run, and flags a history that ends early", () => {
++    const behind = loaded([run(1), run(2, "running")], [message(1)]);
++    expect(readThreadOutcome(thread("t", 2, "completed"), behind, whole, new Map())).toBeNull();
++    expect(readThreadOutcome(thread("t", 3, "running"), behind, whole, new Map())).toBeNull();
++    expect(
++      readThreadOutcome(thread("t", 2, "running"), behind, { hasMoreHistory: true }, new Map()),
++    ).toMatchObject({ partial: true });
++  });
++
++  it("replaces a thread's older entry without losing what it read", () => {
++    let cache: ReadonlyMap<string, WorkingOutcome> = new Map();
++    const remember = (item: ReturnType<typeof thread>, history: Loaded) => {
++      const outcome = readThreadOutcome(item, history, whole, cache);
++      if (!outcome) throw new Error("not read");
++      cache = rememberThreadOutcome(cache, item, outcome, 2);
++      return outcome;
++    };
++    const before = thread("replaced", 2, "completed");
++    remember(before, loaded([run(1), run(2)], [message(1), message(2)]));
++    const untouched = thread("untouched", 2, "completed");
++    remember(untouched, loaded([run(2)], [message(2)]));
++
++    // The history no longer holds the earlier replies.
++    const started = thread("replaced", 4, "running");
++    const after = remember(started, loaded([run(1), run(2), run(4, "running")]));
++    expect(tasksOf(after)).toEqual(["task-1", "task-2"]);
++    // The older entry goes, rather than pushing another thread out of the full cache.
++    expect([...cache.keys()]).toEqual([outcomeKey(untouched), outcomeKey(started)]);
++    expect(outcomeKey(started)).not.toBe(outcomeKey(thread("replaced", 4, "completed")));
++
++    const rolledBack = remember(
++      thread("replaced", 1, "completed"),
++      loaded([run(1), run(2, "rolled_back")]),
++    );
++    expect(tasksOf(rolledBack)).toEqual(["task-1"]);
++  });
++});
+diff --git a/apps/web/src/components/working/workingRunReads.ts b/apps/web/src/components/working/workingRunReads.ts
+new file mode 100644
+index 0000000000..9c49b4102b
+--- /dev/null
++++ b/apps/web/src/components/working/workingRunReads.ts
+@@ -0,0 +1,92 @@
++/** What one read of a thread's loaded history yields, and how it is cached. Pure. */
++import type { ThreadHistoryMeta } from "@t3tools/client-runtime/state/threads";
++import type { OrchestrationV2ThreadProjection } from "@t3tools/contracts";
++import * as DateTime from "effect/DateTime";
++
++import type { SidebarThreadSummary } from "../../types";
++import { redact } from "./summaryLogic";
++import {
++  extractWorkingOutcome,
++  finalRunText,
++  rememberWorkingOutcome,
++  type WorkingOutcome,
++} from "./workingOverview.logic";
++import { extractWorkingReport, stripWorkingLog, type WorkingRunReport } from "./workingTasks";
++
++export const outcomeKey = (thread: SidebarThreadSummary) =>
++  JSON.stringify([
++    thread.environmentId,
++    thread.id,
++    thread.latestRun?.runId,
++    thread.latestRun?.status,
++  ]);
++
++/** What every one of a thread's keys starts with. */
++const threadPrefix = (thread: SidebarThreadSummary) =>
++  `${JSON.stringify([thread.environmentId, thread.id]).slice(0, -1)},`;
++
++/** The thread's outcome, or null while the loaded history is behind the latest run. */
++export function readThreadOutcome(
++  thread: SidebarThreadSummary,
++  projection: Pick<OrchestrationV2ThreadProjection, "runs" | "turnItems">,
++  history: Pick<ThreadHistoryMeta, "hasMoreHistory" | "gaps">,
++  cache: ReadonlyMap<string, WorkingOutcome>,
++): WorkingOutcome | null {
++  const { environmentId, id, projectId, latestRun } = thread;
++  const latest = latestRun && projection.runs.find((run) => run.id === latestRun.runId);
++  if (!latest) return null;
++  const completed = latestRun.status === "completed";
++  // The shell can say a run finished before the loaded history does.
++  if (completed && latest.status !== "completed") return null;
++  const prefix = threadPrefix(thread);
++  const reports = new Map<string, WorkingRunReport>();
++  // Reports already read stay known when the history no longer holds their replies.
++  for (const [held, outcome] of cache) {
++    if (!held.startsWith(prefix)) continue;
++    for (const report of outcome.reports ?? []) reports.set(report.runId, report);
++  }
++  for (const run of projection.runs) {
++    if (run.status === "rolled_back") reports.delete(run.id);
++    if (run.status !== "completed") continue;
++    // The report is read from the whole message; what people read leaves it out.
++    const entries = extractWorkingReport(
++      run.output?.value,
++      finalRunText(projection.turnItems, run.id),
++    );
++    if (entries) {
++      reports.set(run.id, {
++        environmentId,
++        projectId,
++        threadId: id,
++        runId: run.id,
++        completedAt: DateTime.formatIso(run.completedAt ?? run.requestedAt),
++        entries,
++      });
++    }
++  }
++  // The line, steps and excerpt describe the latest run, so only a completed one has them.
++  const readable = completed
++    ? stripWorkingLog(finalRunText(projection.turnItems, latestRun.runId))
++    : "";
++  return {
++    ...extractWorkingOutcome(readable),
++    excerpt: redact(readable).slice(0, 600),
++    reports: [...reports.values()],
++    partial: history.hasMoreHistory || (history.gaps?.length ?? 0) > 0,
++  };
++}
++
++/**
++ * The cache with `thread`'s newest outcome in place of its older ones, which it holds the reports
++ * of. Left behind, they would push current entries out, as the first inserted is dropped first.
++ */
++export function rememberThreadOutcome(
++  cache: ReadonlyMap<string, WorkingOutcome>,
++  thread: SidebarThreadSummary,
++  outcome: WorkingOutcome,
++  limit: number,
++): ReadonlyMap<string, WorkingOutcome> {
++  const prefix = threadPrefix(thread);
++  const others = new Map([...cache].filter(([held]) => !held.startsWith(prefix)));
++  return rememberWorkingOutcome(others, outcomeKey(thread), outcome, limit);
++}
 diff --git a/apps/web/src/components/working/workingTaskList.test.ts b/apps/web/src/components/working/workingTaskList.test.ts
 new file mode 100644
-index 0000000000..665909c51e
+index 0000000000..48ddea2a3e
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.test.ts
-@@ -0,0 +1,304 @@
+@@ -0,0 +1,361 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -14538,6 +14728,7 @@ index 0000000000..665909c51e
 +import {
 +  buildWorkingTaskList,
 +  WORKING_REPORT_THREADS,
++  workingHomeQueueSections,
 +  workingReportCandidates,
 +} from "./workingTaskList";
 +import type { WorkingReportEntry, WorkingRunReport } from "./workingTasks";
@@ -14622,7 +14813,7 @@ index 0000000000..665909c51e
 +    stepsOf: (item) => options.steps?.[item.id],
 +    nowMs: NOW,
 +  });
-+  return { groups, decisions };
++  return { groups, decisions, sections };
 +}
 +const shape = (groups: ReturnType<typeof list>["groups"]) =>
 +  Object.fromEntries(
@@ -14711,7 +14902,7 @@ index 0000000000..665909c51e
 +    expect(rows).toHaveLength(decisions.length + 1);
 +  });
 +
-+  it("infers rows only for projects that have reported nothing", () => {
++  it("infers finished rows and next steps only for projects that have reported nothing", () => {
 +    const reporter = done("reporter", "a");
 +    const reporterRunning = running("reporter-running", "a");
 +    const silentDone = done("silent-done", "b");
@@ -14727,7 +14918,8 @@ index 0000000000..665909c51e
 +    );
 +    expect(shape(groups)).toEqual({
 +      "needs-you": ["decision:asking?"],
-+      "in-progress": ["running:silent-running?"],
++      // Running work is live, so a project's reports never hide it.
++      "in-progress": ["running:silent-running?", "running:reporter-running"],
 +      "up-next": ["task", "step:Review", "step:Ship"],
 +      completed: ["finished:silent-done?"],
 +    });
@@ -14737,41 +14929,93 @@ index 0000000000..665909c51e
 +    });
 +  });
 +
-+  it("lists an inferred pull request with no row of its own by whether it is merged", () => {
-+    const at = "2026-03-09T11:00:00.000Z";
-+    const link = (number: number, state: "open" | "merged") => ({
-+      host: "github.com",
-+      repository: "acme/app",
-+      number,
-+      url: `https://github.com/acme/app/pull/${number}`,
-+      source: "manual" as const,
-+      linkedAt: at,
-+      stack: null,
-+      snapshot: {
-+        state,
-+        title: `PR ${number}`,
-+        headBranch: "topic",
-+        baseBranch: "main",
-+        isDraft: false,
-+        updatedAt: at,
-+        syncedAt: at,
-+      },
++  it("lists a running thread once when its own in-progress task already does", () => {
++    const own = running("own", "a");
++    const other = running("other", "a");
++    const { groups } = list(
++      [own, other],
++      [report(own, [entry("active", { status: "in-progress" }), entry("later")])],
++    );
++    expect(shape(groups)).toEqual({
++      "in-progress": ["active", "running:other"],
++      "up-next": ["later"],
 +    });
-+    // Snoozed threads get no Home row, so their pull requests stand alone.
-+    const snoozed = thread("snoozed", {
++  });
++
++  const at = "2026-03-09T11:00:00.000Z";
++  const link = (number: number, state: "open" | "merged" | "closed") => ({
++    host: "github.com",
++    repository: "acme/app",
++    number,
++    url: `https://github.com/acme/app/pull/${number}`,
++    source: "manual" as const,
++    linkedAt: at,
++    stack: null,
++    snapshot: {
++      state,
++      title: `PR ${number}`,
++      headBranch: "topic",
++      baseBranch: "main",
++      isDraft: false,
++      updatedAt: at,
++      syncedAt: at,
++    },
++  });
++  const prNumbers = (groups: ReturnType<typeof list>["groups"]) =>
++    Object.fromEntries(
++      groups.map((group) => [
++        group.id,
++        group.rows.map((row) => (row.kind === "pr" ? row.pr.link.number : row.kind)),
++      ]),
++    );
++  // Snoozed threads get no Home row, so their pull requests stand alone.
++  const snoozedWith = (...pullRequests: ReturnType<typeof link>[]) =>
++    thread("snoozed", {
 +      snoozedUntil: "2026-03-10T00:00:00.000Z",
 +      snoozedAt: at,
-+      pullRequests: [link(1, "open"), link(2, "merged")],
++      pullRequests,
 +    });
-+    const { groups } = list([snoozed]);
-+    expect(
-+      Object.fromEntries(
-+        groups.map((group) => [
-+          group.id,
-+          group.rows.map((row) => (row.kind === "pr" ? row.pr.link.number : row.kind)),
-+        ]),
-+      ),
-+    ).toEqual({ "up-next": [1], completed: [2] });
++
++  it("lists a lone pull request by whether it is open or merged, and drops a closed one", () => {
++    const { groups } = list([snoozedWith(link(1, "open"), link(2, "merged"), link(3, "closed"))]);
++    expect(prNumbers(groups)).toEqual({ "up-next": [1], completed: [2] });
++  });
++
++  it("keeps a reported project's open pull requests that no task links to", () => {
++    const source = snoozedWith(link(1, "open"), link(2, "open"), link(3, "merged"));
++    const { groups } = list(
++      [source],
++      [report(source, [entry("task", { links: ["https://github.com/acme/app/pull/1/files"] })])],
++    );
++    expect(prNumbers(groups)).toEqual({ "up-next": [2, "task"] });
++  });
++
++  it("keeps rows in place as older reports arrive", () => {
++    const newer = done("newer", "a", "2026-03-09T10:00:00.000Z");
++    const older = done("older", "a");
++    const newest = report(newer, [entry("x"), entry("y")], "2026-03-09T10:00:00.000Z");
++    const upNext = (reports: WorkingRunReport[]) =>
++      shape(list([newer, older], reports).groups)["up-next"];
++    expect(upNext([newest])).toEqual(["x", "y"]);
++    expect(upNext([newest, report(older, [entry("y"), entry("z")])])).toEqual(["x", "y", "z"]);
++  });
++
++  it("sends Next only to inbox threads a visible row opens, and to every decision", () => {
++    const finished = done("finished", "a");
++    const hidden = done("hidden", "a", "2026-02-01T00:00:00.000Z");
++    const asking = thread("asking", { hasPendingUserInput: true });
++    const { groups, sections } = list([finished, hidden, asking]);
++    const queued = (open: (id: string) => boolean) =>
++      workingHomeQueueSections(
++        sections,
++        groups.flatMap((group) => (open(group.id) ? group.rows : [])),
++      )
++        .inbox.map((item) => item.thread.id)
++        .toSorted();
++    expect(queued(() => true)).toEqual(["asking", "finished"]);
++    // Completed starts closed, and a closed group's threads are not on screen.
++    expect(queued((id) => id !== "completed")).toEqual(["asking"]);
++    expect(queued(() => false)).toEqual(["asking"]);
 +  });
 +
 +  it("opens the newest source that still exists and can be reached", () => {
@@ -14811,16 +15055,19 @@ index 0000000000..665909c51e
 +    expect(groups[0]?.rows[0]).toMatchObject({ task: { stale: true } });
 +  });
 +
-+  it("reads each listed thread's latest completed run, newest first, within a bound", () => {
++  it("reads every listed thread that has run, newest first, within a bound", () => {
 +    const threads = [
 +      done("old", "a", "2026-03-01T00:00:00.000Z"),
 +      done("new", "a", "2026-03-09T00:00:00.000Z"),
-+      running("live", "a"),
++      thread("failed", {
++        latestRun: { ...completedRun, status: "failed", completedAt: "2026-03-05T00:00:00.000Z" },
++      }),
++      thread("never-ran"),
 +      thread("archived", { latestRun: completedRun, archivedAt: "2026-03-09T00:00:00.000Z" }),
 +      thread("offline", { latestRun: completedRun, environmentId: EnvironmentId.make("vps") }),
 +    ];
 +    const candidates = workingReportCandidates(threads, new Set(["vps"]));
-+    expect(candidates.threads.map((item) => item.id)).toEqual(["new", "old"]);
++    expect(candidates.threads.map((item) => item.id)).toEqual(["new", "failed", "old"]);
 +    expect(candidates.truncated).toBe(false);
 +    const many = Array.from({ length: WORKING_REPORT_THREADS + 1 }, (_, i) => done(`t${i}`, "a"));
 +    const bounded = workingReportCandidates(many, new Set());
@@ -14831,10 +15078,10 @@ index 0000000000..665909c51e
 +});
 diff --git a/apps/web/src/components/working/workingTaskList.ts b/apps/web/src/components/working/workingTaskList.ts
 new file mode 100644
-index 0000000000..58b0d78d56
+index 0000000000..2e4f947f4c
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.ts
-@@ -0,0 +1,238 @@
+@@ -0,0 +1,294 @@
 +/**
 + * Home's one grouped list: live decisions from the existing queue, tasks folded from agents'
 + * reports, and, for projects that have reported nothing, the rows inferred from their threads.
@@ -14843,16 +15090,21 @@ index 0000000000..58b0d78d56
 +
 +import {
 +  collectHomeNextSteps,
++  entryNeedsAttention,
 +  HOME_STEP_CAP,
 +  homeDecisionEntry,
++  pullRequestActivityMs,
 +  workingThreadKey,
 +  type WorkingDecision,
 +  type WorkingHomeCard,
 +  type WorkingOverviewEntry,
++  type WorkingOverviewSections,
 +  type WorkingPullRequest,
 +} from "./workingOverview.logic";
 +import {
 +  foldWorkingTasks,
++  workingPullRequestKey,
++  workingPullRequestLinks,
 +  workingTaskGroup,
 +  type WorkingRunReport,
 +  type WorkingTask,
@@ -14860,10 +15112,10 @@ index 0000000000..58b0d78d56
 +} from "./workingTasks";
 +
 +/**
-+ * How many threads' latest runs Home reads, newest first. Kept under the 300 outcomes cached,
-+ * so reading the list never evicts what it has just read.
++ * How many threads Home reads for reports, most recently run first. Kept under the 300 outcomes
++ * cached, so reading the list never evicts what it has just read.
 + */
-+export const WORKING_REPORT_THREADS = 200;
++export const WORKING_REPORT_THREADS = 50;
 +const RECENT_MS = 7 * 24 * 60 * 60 * 1000;
 +const GROUPS: ReadonlyArray<WorkingTaskGroupId> = [
 +  "needs-you",
@@ -14904,25 +15156,45 @@ index 0000000000..58b0d78d56
 +  readonly rows: ReadonlyArray<WorkingTaskRow>;
 +}
 +
-+/** The threads whose latest completed run Home reads for a report. */
++/**
++ * The threads Home reads for reports. A thread whose latest run is running, failed or interrupted
++ * still has its earlier runs' reports.
++ */
 +export function workingReportCandidates<
 +  T extends Pick<
 +    EnvironmentThreadShell,
 +    "environmentId" | "id" | "archivedAt" | "latestRun" | "createdAt"
 +  >,
 +>(threads: ReadonlyArray<T>, disconnectedEnvironmentIds: ReadonlySet<string>) {
-+  const completed = threads
++  const ran = threads
 +    .filter(
 +      (thread) =>
 +        thread.archivedAt === null &&
-+        thread.latestRun?.status === "completed" &&
++        thread.latestRun !== null &&
 +        !disconnectedEnvironmentIds.has(thread.environmentId),
 +    )
-+    .map((thread) => ({ thread, atMs: Date.parse(thread.latestRun?.completedAt ?? "") || 0 }))
++    .map((thread) => ({
++      thread,
++      atMs: Date.parse(thread.latestRun?.completedAt ?? thread.latestRun?.requestedAt ?? "") || 0,
++    }))
 +    .toSorted((left, right) => right.atMs - left.atMs);
 +  return {
-+    threads: completed.slice(0, WORKING_REPORT_THREADS).map((item) => item.thread),
-+    truncated: completed.length > WORKING_REPORT_THREADS,
++    threads: ran.slice(0, WORKING_REPORT_THREADS).map((item) => item.thread),
++    truncated: ran.length > WORKING_REPORT_THREADS,
++  };
++}
++
++/** The sections Next walks on Home: the inbox keeps what asks and what a shown row opens. */
++export function workingHomeQueueSections<T extends EnvironmentThreadShell>(
++  sections: WorkingOverviewSections<T>,
++  visibleRows: ReadonlyArray<WorkingTaskRow>,
++): WorkingOverviewSections<T> {
++  const shown = new Set(visibleRows.map((row) => workingThreadKey(row.thread)));
++  return {
++    ...sections,
++    inbox: sections.inbox.filter(
++      (entry) => entryNeedsAttention(entry) || shown.has(workingThreadKey(entry.thread)),
++    ),
 +  };
 +}
 +
@@ -15029,27 +15301,34 @@ index 0000000000..58b0d78d56
 +    });
 +  }
 +
++  const prRow = (pr: WorkingPullRequest<EnvironmentThreadShell>, atMs: number): WorkingTaskRow => ({
++    ...threadRow(pr.thread, atMs),
++    key: pr.link.url,
++    pullRequests: [pr],
++    kind: "pr",
++    pr,
++  });
++  // A running thread its own in-progress task already lists is not listed twice.
++  const listedRunning = new Set(rows["in-progress"].map((row) => workingThreadKey(row.thread)));
 +  for (const card of input.cards) {
-+    if (reported.has(card.key)) continue;
 +    for (const entry of card.running) {
++      if (listedRunning.has(workingThreadKey(entry.thread))) continue;
 +      rows["in-progress"].push({
 +        ...threadRow(entry.thread, requestedAt(entry.thread)),
 +        kind: "running",
 +        entry,
 +      });
 +    }
++    // A project with reports says itself what is finished and what is next.
++    if (reported.has(card.key)) continue;
 +    for (const item of card.finished) {
 +      if (item.kind === "thread") {
 +        rows.completed.push({ ...threadRow(item.entry.thread, item.atMs), kind: "finished" });
-+      } else {
-+        // A pull request still open is something left to do, not something done.
-+        rows[item.pr.link.snapshot.state === "open" ? "up-next" : "completed"].push({
-+          ...threadRow(item.pr.thread, item.atMs),
-+          key: item.key,
-+          pullRequests: [item.pr],
-+          kind: "pr",
-+          pr: item.pr,
-+        });
++      } else if (item.pr.link.snapshot.state !== "closed") {
++        // A pull request still open is something left to do; one closed unmerged was not done.
++        rows[item.pr.link.snapshot.state === "open" ? "up-next" : "completed"].push(
++          prRow(item.pr, item.atMs),
++        );
 +      }
 +    }
 +    for (const { thread, step } of collectHomeNextSteps(card, input.stepsOf).slice(
@@ -15066,6 +15345,30 @@ index 0000000000..58b0d78d56
 +    }
 +  }
 +
++  // Reports need not name every pull request, so an open one no row shows is still listed.
++  const shownPullRequests = new Set(
++    Object.values(rows)
++      .flat()
++      .flatMap((row) =>
++        (row.kind === "task"
++          ? workingPullRequestLinks(row.task.links)
++          : row.pullRequests.map((pr) => pr.link)
++        ).map((link) => workingPullRequestKey(link.url)),
++      ),
++  );
++  for (const card of input.cards) {
++    if (!reported.has(card.key)) continue;
++    for (const pr of card.pullRequests) {
++      if (
++        pr.link.snapshot.state !== "open" ||
++        shownPullRequests.has(workingPullRequestKey(pr.link.url))
++      ) {
++        continue;
++      }
++      rows["up-next"].push(prRow(pr, pullRequestActivityMs(pr)));
++    }
++  }
++
 +  // Live decisions keep the queue's order, ahead of logged ones; everything else is newest first.
 +  return GROUPS.flatMap((id) => {
 +    const list =
@@ -15075,10 +15378,10 @@ index 0000000000..58b0d78d56
 +}
 diff --git a/apps/web/src/components/working/workingTasks.test.ts b/apps/web/src/components/working/workingTasks.test.ts
 new file mode 100644
-index 0000000000..556e559888
+index 0000000000..8ea80d8799
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTasks.test.ts
-@@ -0,0 +1,263 @@
+@@ -0,0 +1,285 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -15174,9 +15477,13 @@ index 0000000000..556e559888
 +    expect(capped?.detail).toHaveLength(600);
 +    expect(capped?.links).toHaveLength(10);
 +    expect(capped?.supersedes).toHaveLength(20);
-+    expect(
-+      parseWorkingReport(report(...Array.from({ length: 80 }, (_, i) => entry(`e${i}`)))),
-+    ).toHaveLength(50);
++  });
++
++  it("rejects a report with more than 50 entries whole", () => {
++    const entries = (length: number) =>
++      parseWorkingReport(report(...Array.from({ length }, (_, i) => entry(`e${i}`))));
++    expect(entries(50)).toHaveLength(50);
++    expect(entries(51)).toBeNull();
 +  });
 +
 +  it("reads the last working-log fence of the final message", () => {
@@ -15204,6 +15511,24 @@ index 0000000000..556e559888
 +    ]) {
 +      expect(extractWorkingReport(undefined, text), text.slice(0, 80)).toBeNull();
 +    }
++  });
++
++  it("opens no fence on a line indented four or more spaces", () => {
++    const valid = fence(report(entry("a")));
++    for (const indent of ["    ", "\t"]) {
++      const example = `How to report:\n\n${indent}\`\`\`working-log\n${indent}{}\n\nDone.`;
++      expect(stripWorkingLog(example)).toBe(example);
++      expect(extractWorkingReport(undefined, `${valid}\n\n${example}`)).toEqual([entry("a")]);
++    }
++    expect(extractWorkingReport(undefined, `   ${valid}`)).toEqual([entry("a")]);
++  });
++
++  it("keeps the text after an unclosed fence that is not a report", () => {
++    const prose = "Add a\n```working-log\nfence at the end.\nThen push.";
++    expect(stripWorkingLog(prose)).toBe(prose);
++    expect(stripWorkingLog("All fixed.\n```working-log")).toBe("All fixed.");
++    expect(stripWorkingLog("All fixed.\n```working-log\n\n")).toBe("All fixed.");
++    expect(stripWorkingLog('All fixed.\n```working-log\n\n  {"version"')).toBe("All fixed.");
 +  });
 +
 +  it("prefers run output that matches v1, and falls back to the fence when it does not", () => {
@@ -15344,10 +15669,10 @@ index 0000000000..556e559888
 +});
 diff --git a/apps/web/src/components/working/workingTasks.ts b/apps/web/src/components/working/workingTasks.ts
 new file mode 100644
-index 0000000000..738e4cfb1a
+index 0000000000..104ca0f602
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTasks.ts
-@@ -0,0 +1,269 @@
+@@ -0,0 +1,283 @@
 +/**
 + * Agents' working-log v1 reports, folded into Home's task list. Pure: no React, no stores.
 + * Reports are untrusted input, so anything that does not match the schema is ignored whole.
@@ -15452,8 +15777,10 @@ index 0000000000..738e4cfb1a
 +/** A v1 report's entries, or null when any part of it does not match. */
 +export function parseWorkingReport(value: unknown): WorkingReportEntry[] | null {
 +  if (!isRecord(value) || value.version !== 1 || !Array.isArray(value.entries)) return null;
++  // Cutting the list short would drop tasks without saying so.
++  if (value.entries.length > MAX_ENTRIES) return null;
 +  const entries: WorkingReportEntry[] = [];
-+  for (const item of value.entries.slice(0, MAX_ENTRIES)) {
++  for (const item of value.entries) {
 +    const entry = parseEntry(item);
 +    if (entry === null) return null;
 +    entries.push(entry);
@@ -15485,6 +15812,8 @@ index 0000000000..738e4cfb1a
 +      }
 +      return;
 +    }
++    // Four spaces make an indented code block, so a fence there is an example.
++    if (/^(?: {4}| {0,3}\t)/.test(line)) return;
 +    const fence = /^(`{3,}(?=[^`]*$)|~{3,})(.*)$/.exec(trimmed);
 +    if (!fence) return;
 +    const [, marker = "", info = ""] = fence;
@@ -15519,7 +15848,10 @@ index 0000000000..738e4cfb1a
 +export function stripWorkingLog(text: string): string {
 +  if (!text.includes("working-log")) return text;
 +  const lines = text.split("\n");
-+  const blocks = logBlocks(lines);
++  // An unclosed fence is a report still streaming only when its body can be JSON.
++  const blocks = logBlocks(lines).filter(
++    (block) => block.body !== null || /^\s*(?:\{|$)/.test(lines.slice(block.from + 1).join("\n")),
++  );
 +  if (blocks.length === 0) return text;
 +  return lines
 +    .filter((_, index) => !blocks.some((block) => index >= block.from && index <= block.to))
@@ -15556,6 +15888,9 @@ index 0000000000..738e4cfb1a
 +    for (const entry of entries) {
 +      const key = keyOf(entry.id);
 +      const previous = tasks.get(key);
++      // Re-inserted, so tasks updated together keep their latest report's order even when an
++      // older report that names some of them is read later.
++      tasks.delete(key);
 +      tasks.set(key, {
 +        key,
 +        projectKey,
@@ -15601,6 +15936,10 @@ index 0000000000..738e4cfb1a
 +
 +const PULL_REQUEST_URL =
 +  /^https?:\/\/[^?#\s]+?\/(?:pull|pulls|pull-requests|pullrequest|merge_requests)\/(\d+)(?=$|[/?#])/i;
++
++/** One key per pull request, however it was linked. */
++export const workingPullRequestKey = (url: string) =>
++  (workingPullRequestLinks([url])[0]?.url ?? url).toLowerCase();
 +
 +/** The pull requests among a list of links, one per pull request however it was linked. */
 +export function workingPullRequestLinks(

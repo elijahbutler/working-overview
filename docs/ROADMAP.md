@@ -65,7 +65,7 @@ Notes:
 - Home reads the latest completed run of up to 200 threads, two at a time with a ten-second timeout, and caches up to 300 runs in memory. A list that may be short says so in one line.
 - **Needs you** holds the existing decision queue first; a logged decision for the same thread only annotates its row. Logged decisions with no live request follow, so the section can count more than the header badge.
 - Projects with no reported entries keep today's inferred rows, marked **Inferred**.
-- Limits: a thread's earlier reports are only known while they stay cached, so after a reload a task can reopen or disappear until its threads report again. No check-off yet.
+- Limits: reports are read from the completed runs in the loaded history of the 50 most recently run threads, so a task reported only further back can reopen or disappear after a reload; Home says when history may be missing. No check-off yet.
 
 **Next:** views, search, project grouping and reversible check-off (slice 2); source switching, task header and **Work on this** (slice 3).
 
