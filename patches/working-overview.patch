@@ -15887,10 +15887,10 @@ index 0000000000..9c49b4102b
 +}
 diff --git a/apps/web/src/components/working/workingTaskList.test.ts b/apps/web/src/components/working/workingTaskList.test.ts
 new file mode 100644
-index 0000000000..2a0eade679
+index 0000000000..e6297e93eb
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.test.ts
-@@ -0,0 +1,811 @@
+@@ -0,0 +1,845 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -16399,6 +16399,23 @@ index 0000000000..2a0eade679
 +    expect(activityIds(result)).toEqual(["choose"]);
 +  });
 +
++  it("keeps the other items when a follow-up only closes one known decision", () => {
++    const one = source("one");
++    const result = list(
++      [one],
++      [
++        report(one, [ask("approve-merge"), ask("rotate-key")], EARLIER),
++        report(
++          one,
++          [entry("approve-merge", { kind: "decision-needed", status: "completed" })],
++          LATER,
++        ),
++      ],
++    );
++    expect(todoIds(result)).toEqual(["rotate-key"]);
++    expect(activityIds(result)).toEqual(["approve-merge"]);
++  });
++
 +  it("takes a handled item back when it is listed again", () => {
 +    const one = source("one");
 +    const reports = [
@@ -16498,6 +16515,23 @@ index 0000000000..2a0eade679
 +    );
 +    expect(todoIds(result).toSorted()).toEqual(["after-close", "after-merge"]);
 +    expect(activityIds(result).toSorted()).toEqual(["before-close", "before-merge"]);
++  });
++
++  it("keeps an item reworded after its pull request merged", () => {
++    const one = source("one", { pullRequests: [pull(1, "merged", LATEST, { mergedAt: LATER })] });
++    const result = list(
++      [one],
++      [
++        report(one, [ask("k", 1)], EARLIER),
++        report(one, [{ ...ask("k", 1), title: "Revert the merged change" }], LATEST),
++      ],
++    );
++    expect(todoIds(result)).toEqual(["k"]);
++    const unchanged = list(
++      [one],
++      [report(one, [ask("k", 1)], EARLIER), report(one, [ask("k", 1)], LATEST)],
++    );
++    expect(todoIds(unchanged)).toEqual([]);
 +  });
 +
 +  it("leaves an item alone while a pull request's state is not loaded", () => {
@@ -16704,10 +16738,10 @@ index 0000000000..2a0eade679
 +});
 diff --git a/apps/web/src/components/working/workingTaskList.ts b/apps/web/src/components/working/workingTaskList.ts
 new file mode 100644
-index 0000000000..3e05bb1262
+index 0000000000..7691747b7c
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.ts
-@@ -0,0 +1,393 @@
+@@ -0,0 +1,395 @@
 +/**
 + * Home's agent activity: tasks folded from agents' reports and, for projects that have reported
 + * nothing, the rows inferred from their threads. What the owner must do is `workingActionList`.
@@ -16859,7 +16893,7 @@ index 0000000000..3e05bb1262
 +
 +/**
 + * The reports' tasks as Home lists them: a decision or blocker whose linked pull requests were all
-+ * merged or closed after it was first reported is completed. One raised after that is a follow-up
++ * merged or closed after it was first reported, or last changed, is completed. One raised after that is a follow-up
 + * and stays. A pull request with no merged or closed time counts as finished after; one whose state
 + * is not loaded leaves the item as it was.
 + */
@@ -16872,8 +16906,10 @@ index 0000000000..3e05bb1262
 +  const states = pullRequestStates(threads);
 +  return foldWorkingTasks(reports, projectKeyOf, nowMs).map((task) => {
 +    const links = isOpenOwnerItem(task) ? workingPullRequestLinks(task.links) : [];
-+    // Sources are newest first, so the last is the first that reported it.
-+    const reportedMs = Date.parse(task.sources.at(-1)?.completedAt ?? "") || 0;
++    // Sources are newest first, so the last is the first that reported it. An item reworded or
++    // reopened since counts from then, so it is not completed by a pull request it predates.
++    const reportedMs =
++      task.changedAtMs ?? (Date.parse(task.sources.at(-1)?.completedAt ?? "") || 0);
 +    const done =
 +      links.length > 0 &&
 +      links.every((link) => {
@@ -17588,10 +17624,10 @@ index 0000000000..cdd4177082
 +});
 diff --git a/apps/web/src/components/working/workingTasks.ts b/apps/web/src/components/working/workingTasks.ts
 new file mode 100644
-index 0000000000..bb5364c8c9
+index 0000000000..4cf159ad9d
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTasks.ts
-@@ -0,0 +1,344 @@
+@@ -0,0 +1,351 @@
 +/**
 + * Agents' working-log v1 reports, folded into Home's task list. Pure: no React, no stores.
 + * Reports are untrusted input, so anything that does not match the schema is ignored whole.
@@ -17831,8 +17867,15 @@ index 0000000000..bb5364c8c9
 +    const { entries, ...source } = report;
 +    const projectKey = projectKeyOf(source.environmentId, source.projectId);
 +    const keyOf = (id: string) => JSON.stringify([projectKey, id]);
-+    // An empty follow-up, or one of only done and next entries, says nothing about what waits.
-+    if (entries.some(({ kind }) => kind === "decision-needed" || kind === "blocked")) {
++    // An empty follow-up, one of only done and next entries, or one that only closes decisions or
++    // blockers already known says nothing about what else waits. An open one, or a new id, does.
++    if (
++      entries.some(
++        (entry) =>
++          (entry.kind === "decision-needed" || entry.kind === "blocked") &&
++          (isOpenOwnerItem(entry) || !tasks.has(keyOf(entry.id))),
++      )
++    ) {
 +      const threadId = JSON.stringify([source.environmentId, source.threadId]);
 +      const open = new Set(entries.filter(isOpenOwnerItem).map((entry) => keyOf(entry.id)));
 +      for (const key of openByThread.get(threadId) ?? []) {
