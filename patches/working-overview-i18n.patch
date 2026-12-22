@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 091ca4ad5d..0e0aa5777c 100644
+index 091ca4ad5d..1b96f476fe 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -61,6 +61,7 @@ index 091ca4ad5d..0e0aa5777c 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -344,10 +345,10 @@ index 091ca4ad5d..0e0aa5777c 100644
    "86e2b95d33827ca8": "Spracheinstellungen",
    "fb3692e31c480e22": "Audio aufnehmen",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1fd34bbe89..fe01b5c8bd 100644
+index 1fd34bbe89..44afae2928 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -406,6 +407,7 @@ index 1fd34bbe89..fe01b5c8bd 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -689,10 +691,10 @@ index 1fd34bbe89..fe01b5c8bd 100644
    "86e2b95d33827ca8": "Voice settings",
    "fb3692e31c480e22": "Record audio",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97312079..4fce8c33e7 100644
+index 6b97312079..d7b95ddf56 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -751,6 +753,7 @@ index 6b97312079..4fce8c33e7 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -1034,10 +1037,10 @@ index 6b97312079..4fce8c33e7 100644
    "86e2b95d33827ca8": "Ajustes de voz",
    "fb3692e31c480e22": "Grabar audio",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 999d7cb5b5..82c4bda86d 100644
+index 999d7cb5b5..24176aa0cd 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1096,6 +1099,7 @@ index 999d7cb5b5..82c4bda86d 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -1379,10 +1383,10 @@ index 999d7cb5b5..82c4bda86d 100644
    "86e2b95d33827ca8": "Paramètres vocaux",
    "fb3692e31c480e22": "Enregistrer un son",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8f7e171f89..5343d70c6e 100644
+index 8f7e171f89..59e8ffe6fa 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1441,6 +1445,7 @@ index 8f7e171f89..5343d70c6e 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -1724,10 +1729,10 @@ index 8f7e171f89..5343d70c6e 100644
    "86e2b95d33827ca8": "音声設定",
    "fb3692e31c480e22": "録音する",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9ffcc827e..4ceddc2759 100644
+index b9ffcc827e..4d73752ad6 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1786,6 +1791,7 @@ index b9ffcc827e..4ceddc2759 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -2069,10 +2075,10 @@ index b9ffcc827e..4ceddc2759 100644
    "86e2b95d33827ca8": "음성 설정",
    "fb3692e31c480e22": "오디오 녹음",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fdc32c617..740610078a 100644
+index 5fdc32c617..811e7e1e6d 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2131,6 +2137,7 @@ index 5fdc32c617..740610078a 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -2414,10 +2421,10 @@ index 5fdc32c617..740610078a 100644
    "86e2b95d33827ca8": "Ustawienia głosu",
    "fb3692e31c480e22": "Nagraj dźwięk",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 83e4a42160..f1fb7d7007 100644
+index 83e4a42160..add395c062 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2476,6 +2483,7 @@ index 83e4a42160..f1fb7d7007 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -2759,10 +2767,10 @@ index 83e4a42160..f1fb7d7007 100644
    "86e2b95d33827ca8": "Configurações de voz",
    "fb3692e31c480e22": "Gravar áudio",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index e99bc9f7d3..5191e07494 100644
+index e99bc9f7d3..a5c42f7f1d 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2821,6 +2829,7 @@ index e99bc9f7d3..5191e07494 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -3104,10 +3113,10 @@ index e99bc9f7d3..5191e07494 100644
    "86e2b95d33827ca8": "Настройки голоса",
    "fb3692e31c480e22": "Записать аудио",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 13fac5663b..137c065de2 100644
+index 13fac5663b..83653383b6 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3166,6 +3175,7 @@ index 13fac5663b..137c065de2 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
@@ -3449,10 +3459,10 @@ index 13fac5663b..137c065de2 100644
    "86e2b95d33827ca8": "Röstinställningar",
    "fb3692e31c480e22": "Spela in ljud",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 57c66034d0..00dc9cc879 100644
+index 57c66034d0..44c70459f9 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -1,4 +1,340 @@
+@@ -1,4 +1,341 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3511,6 +3521,7 @@ index 57c66034d0..00dc9cc879 100644
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
 +  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
++  "9ee0d5485fe76aad": "Work on this",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",

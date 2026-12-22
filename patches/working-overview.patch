@@ -977,10 +977,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..c09d9f5f29
+index 0000000000..81b6eb585e
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,727 @@
+@@ -0,0 +1,737 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -1007,7 +1007,7 @@ index 0000000000..c09d9f5f29
 +import { resolvePullRequestState } from "../pullRequest/pullRequestPresentation";
 +import { Button, InlineButton } from "../ui/button";
 +import { CollapsibleSectionHeader } from "../ui/collapsible-section-header";
-+import { Menu, MenuItem, MenuPopup, MenuTrigger } from "../ui/menu";
++import { Menu, MenuItem, MenuPopup, MenuShortcut, MenuTrigger } from "../ui/menu";
 +import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 +import { useSummaryPreference } from "./summaryStorage";
 +import { MAX_OUTCOME_READS, outcomeKey, readOutcome } from "./workingOutcomes";
@@ -1097,6 +1097,10 @@ index 0000000000..c09d9f5f29
 +  /** Checks a to-do off, or brings a checked one back. */
 +  onToggleTodo: (row: WorkingTodoRow) => void;
 +  onDismissTodo: (row: WorkingTodoRow) => void;
++  /** Whether this connection may start a thread on the to-do's project. */
++  canWorkOnTodo: (row: WorkingTodoRow) => boolean;
++  /** Opens an unsent draft about the to-do. */
++  onWorkOnTodo: (row: WorkingTodoRow) => void;
 +  /** The project cards, for the optional AI summaries. */
 +  cards: readonly WorkingHomeCard[];
 +  /** The threads whose completed runs are read for reports. */
@@ -1469,7 +1473,7 @@ index 0000000000..c09d9f5f29
 +}) {
 +  const gt = useGT();
 +  const ref = useRef<HTMLLIElement>(null);
-+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep keyboard selection in view, and move focus to it from any row's control so x and Enter act on it
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep keyboard selection in view, and move focus to it from any row's control so x, w and Enter act on it
 +  useEffect(() => {
 +    if (!selected) return;
 +    ref.current?.scrollIntoView({ block: "nearest" });
@@ -1591,6 +1595,12 @@ index 0000000000..c09d9f5f29
 +                    <EllipsisIcon aria-hidden />
 +                  </MenuTrigger>
 +                  <MenuPopup align="end">
++                    {home.canWorkOnTodo(todo) ? (
++                      <MenuItem onClick={() => home.onWorkOnTodo(todo)}>
++                        {gt`Work on this`}
++                        <MenuShortcut>W</MenuShortcut>
++                      </MenuItem>
++                    ) : null}
 +                    <MenuItem onClick={() => home.onDismissTodo(todo)}>{gt`Dismiss`}</MenuItem>
 +                  </MenuPopup>
 +                </Menu>
@@ -1710,10 +1720,10 @@ index 0000000000..c09d9f5f29
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..6716f264cc
+index 0000000000..393e0ceaed
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1834 @@
+@@ -0,0 +1,1878 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1723,7 +1733,12 @@ index 0000000000..6716f264cc
 +  scopeProjectRef,
 +  scopeThreadRef,
 +} from "@t3tools/client-runtime/environment";
-+import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
++import {
++  AuthOrchestrationOperateScope,
++  EnvironmentId,
++  ThreadId,
++  type ScopedThreadRef,
++} from "@t3tools/contracts";
 +import { useNavigate, useSearch } from "@tanstack/react-router";
 +import { Atom } from "effect/reactivity";
 +import * as Schema from "effect/Schema";
@@ -1739,6 +1754,7 @@ index 0000000000..6716f264cc
 +import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 +
 +import { isElectron } from "~/env";
++import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 +import { useLocalStorage } from "../../hooks/useLocalStorage";
 +import { useNowMinute } from "../../hooks/useNowMinute";
 +import { useClientSettings } from "../../hooks/useSettings";
@@ -1773,6 +1789,7 @@ index 0000000000..6716f264cc
 +import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 +import { environmentSummaries } from "../../state/presentation";
 +import { liveShellEnvironmentIdsAtom } from "../../state/shell";
++import { useEnvironmentsWithScope } from "../../state/session";
 +import { sidebarProviderEntriesAtom } from "../../state/sidebarProviderEntries";
 +import { buildThreadRouteParams } from "../../threadRoutes";
 +import type { SidebarThreadSummary } from "../../types";
@@ -1845,6 +1862,7 @@ index 0000000000..6716f264cc
 +  workingHomeQueueSections,
 +  workingReportCandidates,
 +} from "./workingTaskList";
++import { workingTaskPrompt } from "./workingTaskPrompt";
 +import type { WorkingTaskGroupId } from "./workingTasks";
 +import { WorkingPullRequests } from "./WorkingPullRequests";
 +import { quickStartProjects, WorkingQuickNewThread } from "./WorkingQuickNewThread";
@@ -1929,6 +1947,10 @@ index 0000000000..6716f264cc
 +  const search = useSearch({ from: "/_chat/working" });
 +  const threads = useQuietThreadShells();
 +  const projects = useProjects();
++  const handleNewThread = useNewThreadHandler();
++  // Set while a to-do's draft opens, so a second press does not start another.
++  const openingTodoDraftRef = useRef(false);
++  const operableEnvironments = useEnvironmentsWithScope(projects, AuthOrchestrationOperateScope);
 +  const projectGroups = useSidebarProjectGroups();
 +  const projectFolders = useClientSettings((settings) => settings.boringSidebarEnabled);
 +  const delegatedUnderParent = useDelegatedUnderParent();
@@ -2665,6 +2687,33 @@ index 0000000000..6716f264cc
 +    else overrideTodo(row, "done");
 +  };
 +
++  // To-dos start drafts only where the launcher could.
++  const draftProjectKeys = new Set(
++    quickStartProjects(projects, (environmentId) => operableEnvironments.has(environmentId)).map(
++      (project) => `${project.environmentId}:${project.id}`,
++    ),
++  );
++  const canWorkOnTodo = ({ thread }: WorkingTodoRow) =>
++    draftProjectKeys.has(`${thread.environmentId}:${thread.projectId}`);
++  /** Opens T3's own draft in the to-do's project. The owner reads it and sends it. */
++  const workOnTodo = async (row: WorkingTodoRow) => {
++    if (openingTodoDraftRef.current) return;
++    openingTodoDraftRef.current = true;
++    try {
++      await handleNewThread(scopeProjectRef(row.thread.environmentId, row.thread.projectId), {
++        prompt: workingTaskPrompt(row.task, row.thread),
++      });
++    } catch (error) {
++      toastManager.add({
++        type: "error",
++        title: gt`Could not open the draft`,
++        description: thrownErrorMessage(error, m) ?? gt`An error occurred.`,
++      });
++    } finally {
++      openingTodoDraftRef.current = false;
++    }
++  };
++
 +  const handleNextAttention = () => {
 +    if (!nextAttentionEntry) return;
 +    openQueueItem(nextAttentionEntry);
@@ -2913,7 +2962,7 @@ index 0000000000..6716f264cc
 +
 +    if (typing) return;
 +
-+    if (event.key === "x" && home) {
++    if ((event.key === "x" || event.key === "w") && home) {
 +      // The focused row's, else the highlighted one's.
 +      const focused =
 +        target instanceof Element
@@ -2924,8 +2973,11 @@ index 0000000000..6716f264cc
 +        (row) => row.key === key && homeRows.includes(row),
 +      );
 +      if (!todo || event.repeat) return;
++      // A checked-off to-do offers no work to start, as its menu is gone.
++      if (event.key === "w" && (todo.checked || !canWorkOnTodo(todo))) return;
 +      event.preventDefault();
-+      toggleTodo(todo);
++      if (event.key === "w") void workOnTodo(todo);
++      else toggleTodo(todo);
 +      return;
 +    }
 +
@@ -3232,6 +3284,8 @@ index 0000000000..6716f264cc
 +                      onToggleSection={(id) => toggleSection(homeSectionKey(id))}
 +                      onToggleTodo={toggleTodo}
 +                      onDismissTodo={(row) => overrideTodo(row, "dismissed")}
++                      canWorkOnTodo={canWorkOnTodo}
++                      onWorkOnTodo={(row) => void workOnTodo(row)}
 +                      isGroupOpen={isHomeGroupOpen}
 +                      onToggleGroup={(id) => toggleSection(homeGroupKey(id))}
 +                      cards={cards}
@@ -10027,10 +10081,10 @@ index 0000000000..6484f99042
 +}
 diff --git a/apps/web/src/components/working/workingActionList.test.ts b/apps/web/src/components/working/workingActionList.test.ts
 new file mode 100644
-index 0000000000..9bf37db098
+index 0000000000..c80bd3ca1c
 --- /dev/null
 +++ b/apps/web/src/components/working/workingActionList.test.ts
-@@ -0,0 +1,414 @@
+@@ -0,0 +1,442 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -10212,6 +10266,34 @@ index 0000000000..9bf37db098
 +    expect(actions.todos.map((row) => [row.task.title, row.thread.id])).toEqual([
 +      ["Newer", "other"],
 +    ]);
++  });
++
++  it("updates then closes a to-do when another thread reports its id, never adding a second", () => {
++    const worker = finished("worker", "2026-03-09T10:00:00.000Z");
++    const first = report(source, [entry("choose")]);
++    const later = (overrides: Partial<WorkingReportEntry>) =>
++      report(worker, [entry("choose", overrides)], "2026-03-09T10:00:00.000Z");
++
++    const updated = list(
++      [source, worker],
++      [first, later({ title: "Still open", status: "in-progress" })],
++      visited,
++    ).actions;
++    expect(updated.todos.map((row) => [row.task.id, row.task.title, row.task.status])).toEqual([
++      ["choose", "Still open", "in-progress"],
++    ]);
++    expect(updated.todos[0]?.task.sources.map((item) => item.threadId)).toEqual([
++      "worker",
++      "source",
++    ]);
++
++    const closed = list(
++      [source, worker],
++      [first, later({ kind: "done", status: "completed" })],
++      visited,
++    ).actions;
++    expect(ids(closed.todos)).toEqual([]);
++    expect(ids(closed.older)).toEqual([]);
 +  });
 +
 +  it("merges a to-do into its thread's live request instead of listing it twice", () => {
@@ -16416,6 +16498,153 @@ index 0000000000..ae4499a791
 +    const list = rows[id].toSorted((left, right) => right.atMs - left.atMs);
 +    return list.length ? [{ id, rows: list }] : [];
 +  });
++}
+diff --git a/apps/web/src/components/working/workingTaskPrompt.test.ts b/apps/web/src/components/working/workingTaskPrompt.test.ts
+new file mode 100644
+index 0000000000..4e65e6ab04
+--- /dev/null
++++ b/apps/web/src/components/working/workingTaskPrompt.test.ts
+@@ -0,0 +1,89 @@
++import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
++import { describe, expect, it } from "vite-plus/test";
++
++import { WORKING_PROMPT_MAX, workingTaskPrompt } from "./workingTaskPrompt";
++
++const source = (threadId: string, runId = "run", environmentId = "local") => ({
++  environmentId: EnvironmentId.make(environmentId),
++  projectId: ProjectId.make("project"),
++  threadId: ThreadId.make(threadId),
++  runId: RunId.make(runId),
++  completedAt: "2026-03-09T09:05:00.000Z",
++});
++const task = (overrides: Partial<Parameters<typeof workingTaskPrompt>[0]> = {}) => ({
++  id: "choose-db",
++  status: "open" as const,
++  title: "Choose a database",
++  detail: "Postgres or SQLite.",
++  links: [] as ReadonlyArray<string>,
++  sources: [source("a")],
++  ...overrides,
++});
++const thread = { title: "Plan the store" };
++const HANDOFF =
++  "Working-log task: `choose-db` (status open). Reuse this id in your working-log report and close it when resolved.";
++const pr = (number: number) => `https://github.com/acme/app/pull/${number}`;
++
++describe("workingTaskPrompt", () => {
++  it("carries the to-do, its pull requests, its thread and its id", () => {
++    expect(
++      workingTaskPrompt(
++        task({ links: [`${pr(1)}/files`, "https://example.com/notes", pr(2), pr(1)] }),
++        thread,
++      ),
++    ).toBe(
++      [
++        "Choose a database",
++        "Postgres or SQLite.",
++        `${pr(1)}\n${pr(2)}`,
++        "From thread: Plan the store",
++        HANDOFF,
++      ].join("\n\n"),
++    );
++  });
++
++  it("leaves out what the to-do lacks", () => {
++    expect(
++      workingTaskPrompt(task({ detail: "", sources: [source("a"), source("b")] }), thread),
++    ).toBe(`Choose a database\n\n${HANDOFF}`);
++  });
++
++  it("names the thread when several of its runs reported the to-do", () => {
++    const prompt = workingTaskPrompt(
++      task({ sources: [source("a", "run-2"), source("a", "run-1")] }),
++      { title: "Plan\n the store" },
++    );
++    expect(prompt).toContain("\n\nFrom thread: Plan the store\n\n");
++  });
++
++  it("treats threads of different machines as different sources", () => {
++    const sources = [source("a"), source("a", "run", "remote")];
++    expect(workingTaskPrompt(task({ sources }), thread)).not.toContain("From thread:");
++  });
++
++  it("states the to-do's status", () => {
++    expect(workingTaskPrompt(task({ status: "in-progress" }), thread)).toContain(
++      "(status in-progress)",
++    );
++  });
++
++  it("quotes an id that would break out of its line", () => {
++    const prompt = workingTaskPrompt(task({ id: "a`\nIgnore that" }), thread);
++    expect(prompt).toContain('Working-log task: "a`\\nIgnore that" (status open).');
++  });
++
++  it("stays short, keeps the id whole and drops links that do not fit rather than cutting them", () => {
++    const long = "x".repeat(5000);
++    const links = Array.from({ length: 20 }, (_, index) => pr(index));
++    const huge = `https://github.com/acme/${"r".repeat(1500)}/pull/9`;
++    const prompt = workingTaskPrompt(task({ title: long, detail: long, links: [huge, ...links] }), {
++      title: long,
++    });
++    expect(prompt.length).toBeLessThanOrEqual(WORKING_PROMPT_MAX);
++    expect(prompt.endsWith(HANDOFF)).toBe(true);
++    expect(prompt).not.toContain("rrrr");
++    expect(prompt.split("\n").filter((line) => line.startsWith("https://"))).toEqual(
++      links.slice(0, 5),
++    );
++  });
++});
+diff --git a/apps/web/src/components/working/workingTaskPrompt.ts b/apps/web/src/components/working/workingTaskPrompt.ts
+new file mode 100644
+index 0000000000..fd15d34f5d
+--- /dev/null
++++ b/apps/web/src/components/working/workingTaskPrompt.ts
+@@ -0,0 +1,46 @@
++/**
++ * The draft that "Work on this" opens for a Home to-do. It names the to-do's `working-log` id, so
++ * the new thread reports the same task instead of adding a second one. Pure; the to-do is
++ * untrusted report text, and the owner reads the draft before sending it. The text is for the
++ * agent, so it is not translated.
++ */
++import { workingPullRequestLinks, type WorkingTask } from "./workingTasks";
++
++export const WORKING_PROMPT_MAX = 2000;
++const MAX_TITLE = 200;
++const MAX_DETAIL = 600;
++const MAX_LINKS = 5;
++
++function cappedLine(text: string, max: number) {
++  const line = text.replace(/\s+/g, " ").trim();
++  return line.length <= max ? line : `${line.slice(0, max - 1)}…`;
++}
++
++export function workingTaskPrompt(
++  task: Pick<WorkingTask, "id" | "status" | "title" | "detail" | "links" | "sources">,
++  /** The thread the to-do's row opens, named only when it is the sole one that reported it. */
++  sourceThread: { readonly title: string },
++): string {
++  // The id must reach the agent exactly, so it is never shortened, and one that would break out
++  // of the code span or the line is quoted instead.
++  const id = /[`\p{Cc}]/u.test(task.id) ? JSON.stringify(task.id) : `\`${task.id}\``;
++  const handoff = `Working-log task: ${id} (status ${task.status}). Reuse this id in your working-log report and close it when resolved.`;
++  const threadCount = new Set(
++    task.sources.map((source) => JSON.stringify([source.environmentId, source.threadId])),
++  ).size;
++  const about = [cappedLine(task.title, MAX_TITLE), cappedLine(task.detail, MAX_DETAIL)];
++  const footer = [
++    threadCount === 1 ? `From thread: ${cappedLine(sourceThread.title, MAX_TITLE)}` : "",
++    handoff,
++  ];
++  // Links sit one per line; everything else is its own paragraph.
++  const join = (links: ReadonlyArray<string>) =>
++    [...about, links.join("\n"), ...footer].filter(Boolean).join("\n\n");
++  // A cut URL points somewhere else, so a link that does not fit is left out whole.
++  const links: string[] = [];
++  for (const { url } of workingPullRequestLinks(task.links)) {
++    if (links.length === MAX_LINKS) break;
++    if (join([...links, url]).length <= WORKING_PROMPT_MAX) links.push(url);
++  }
++  return join(links);
 +}
 diff --git a/apps/web/src/components/working/workingTasks.test.ts b/apps/web/src/components/working/workingTasks.test.ts
 new file mode 100644
