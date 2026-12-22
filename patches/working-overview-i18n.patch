@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 091ca4ad5d..2ff1443b28 100644
+index 091ca4ad5d..0e0aa5777c 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -44,36 +44,29 @@ index 091ca4ad5d..2ff1443b28 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -196,13 +189,11 @@ index 091ca4ad5d..2ff1443b28 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -345,14 +336,18 @@ index 091ca4ad5d..2ff1443b28 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Dieses Modell unterstützt Audio. Du kannst Originalaudio in den Spracheinstellungen aktivieren.",
    "86e2b95d33827ca8": "Spracheinstellungen",
    "fb3692e31c480e22": "Audio aufnehmen",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1fd34bbe89..cfe75b7684 100644
+index 1fd34bbe89..fe01b5c8bd 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -394,36 +389,29 @@ index 1fd34bbe89..cfe75b7684 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -546,13 +534,11 @@ index 1fd34bbe89..cfe75b7684 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -695,14 +681,18 @@ index 1fd34bbe89..cfe75b7684 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",
    "86e2b95d33827ca8": "Voice settings",
    "fb3692e31c480e22": "Record audio",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97312079..e788ed21a1 100644
+index 6b97312079..4fce8c33e7 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -744,36 +734,29 @@ index 6b97312079..e788ed21a1 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -896,13 +879,11 @@ index 6b97312079..e788ed21a1 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -1045,14 +1026,18 @@ index 6b97312079..e788ed21a1 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",
    "86e2b95d33827ca8": "Ajustes de voz",
    "fb3692e31c480e22": "Grabar audio",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 999d7cb5b5..68da011d2f 100644
+index 999d7cb5b5..82c4bda86d 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1094,36 +1079,29 @@ index 999d7cb5b5..68da011d2f 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -1246,13 +1224,11 @@ index 999d7cb5b5..68da011d2f 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -1395,14 +1371,18 @@ index 999d7cb5b5..68da011d2f 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
    "86e2b95d33827ca8": "Paramètres vocaux",
    "fb3692e31c480e22": "Enregistrer un son",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8f7e171f89..6936768123 100644
+index 8f7e171f89..5343d70c6e 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1444,36 +1424,29 @@ index 8f7e171f89..6936768123 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -1596,13 +1569,11 @@ index 8f7e171f89..6936768123 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -1745,14 +1716,18 @@ index 8f7e171f89..6936768123 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "このモデルは音声に対応しています。音声設定で「音声をそのまま送信」をオンにできます。",
    "86e2b95d33827ca8": "音声設定",
    "fb3692e31c480e22": "録音する",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9ffcc827e..d323083792 100644
+index b9ffcc827e..4ceddc2759 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1794,36 +1769,29 @@ index b9ffcc827e..d323083792 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -1946,13 +1914,11 @@ index b9ffcc827e..d323083792 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -2095,14 +2061,18 @@ index b9ffcc827e..d323083792 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "이 모델은 오디오를 지원합니다. 음성 설정에서 원본 오디오를 켤 수 있습니다.",
    "86e2b95d33827ca8": "음성 설정",
    "fb3692e31c480e22": "오디오 녹음",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fdc32c617..2b231fc2a5 100644
+index 5fdc32c617..740610078a 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2144,36 +2114,29 @@ index 5fdc32c617..2b231fc2a5 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -2296,13 +2259,11 @@ index 5fdc32c617..2b231fc2a5 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -2445,14 +2406,18 @@ index 5fdc32c617..2b231fc2a5 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
    "86e2b95d33827ca8": "Ustawienia głosu",
    "fb3692e31c480e22": "Nagraj dźwięk",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 83e4a42160..55e20507e6 100644
+index 83e4a42160..f1fb7d7007 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2494,36 +2459,29 @@ index 83e4a42160..55e20507e6 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -2646,13 +2604,11 @@ index 83e4a42160..55e20507e6 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -2795,14 +2751,18 @@ index 83e4a42160..55e20507e6 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Este modelo aceita áudio. Você pode ativar o áudio original nas configurações de voz.",
    "86e2b95d33827ca8": "Configurações de voz",
    "fb3692e31c480e22": "Gravar áudio",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index e99bc9f7d3..c1b895e47c 100644
+index e99bc9f7d3..5191e07494 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2844,36 +2804,29 @@ index e99bc9f7d3..c1b895e47c 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -2996,13 +2949,11 @@ index e99bc9f7d3..c1b895e47c 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -3145,14 +3096,18 @@ index e99bc9f7d3..c1b895e47c 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Эта модель поддерживает аудио. В настройках голоса можно включить исходное аудио.",
    "86e2b95d33827ca8": "Настройки голоса",
    "fb3692e31c480e22": "Записать аудио",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 13fac5663b..04ae9b07dd 100644
+index 13fac5663b..137c065de2 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3194,36 +3149,29 @@ index 13fac5663b..04ae9b07dd 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -3346,13 +3294,11 @@ index 13fac5663b..04ae9b07dd 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -3495,14 +3441,18 @@ index 13fac5663b..04ae9b07dd 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
    "86e2b95d33827ca8": "Röstinställningar",
    "fb3692e31c480e22": "Spela in ljud",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 57c66034d0..d862621f99 100644
+index 57c66034d0..00dc9cc879 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -1,4 +1,345 @@
+@@ -1,4 +1,340 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3544,36 +3494,29 @@ index 57c66034d0..d862621f99 100644
 +  "074e2b7306413237": "Reset auto-advance behavior to default",
 +  "fca924868a1ffa65": "Advance to next inbox thread",
 +  "5e5411c273feed29": [["elapsed"], " ago"],
++  "371915bb542d6e81": "Some machines unavailable",
++  "45e9da08a3b2b308": "Connecting to your machines",
++  "804ac4e9804f3f95": "Reading agent reports…",
++  "547050dfcf25b1ef": "Some agent reports not loaded",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
++  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
++  "006959f2416e2148": "stale",
++  "9be4e06860a073e2": "Inferred",
++  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
++  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
++  "e373038d029b1f6f": ["To-do actions: ", ["title"]],
 +  "e13121c85b52f04a": "Unknown project",
++  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
-+  "f7e52c1df1515015": "Working on now",
-+  "1b7c524fccf06537": "Needs you",
-+  "62bd1633d2f9441d": "Recently finished",
-+  "a6e1d478878588a5": "Up next",
-+  "35fb1b5917d49de0": [
-+    "Needs you ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4b19bb5fa21c743e": [
-+    "Running ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "bb11427923f45699": [
-+    "Open PRs ",
-+    {
-+      "i": 1,
-+      "v": "v"
-+    }
-+  ],
-+  "4a079fa728014183": "In inbox",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -3696,13 +3639,11 @@ index 57c66034d0..d862621f99 100644
 +  "0d6a237c76f52ceb": "Some machines are offline",
 +  "81a10e5ab3971cf8": "Connecting to your machines",
 +  "785e2de5d5fceb7b": "No threads running",
-+  "8319845cf4f4e8be": "No recent project activity",
 +  "2677495a56fe2bd2": "All caught up",
 +  "53a2e1e50c298b87": "Try clearing your filter to see other threads.",
 +  "4236d24e7f22b9fe": "Their threads appear here once they reconnect.",
 +  "d46313e79b604392": "Their threads appear here once they load.",
 +  "f5719c40a6819af3": "Active agent runs will appear here.",
-+  "904778b4c2c468a4": "Home shows the past seven days. Open All to browse older threads.",
 +  "62f75403d4be49da": "Waiting for the next inbox item.",
 +  "31267e9436f284dd": "Checks failed",
 +  "e1609479ef833e4e": "Conflicts",
@@ -3845,6 +3786,10 @@ index 57c66034d0..d862621f99 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "此模型支持音频。你可以在语音设置中开启原始音频。",
    "86e2b95d33827ca8": "语音设置",
    "fb3692e31c480e22": "录音",
