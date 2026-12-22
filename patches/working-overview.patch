@@ -7450,10 +7450,10 @@ index 0000000000..dc85ea4567
 +}
 diff --git a/apps/web/src/components/working/summaryLogic.test.ts b/apps/web/src/components/working/summaryLogic.test.ts
 new file mode 100644
-index 0000000000..4db21e4977
+index 0000000000..ced68602c2
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryLogic.test.ts
-@@ -0,0 +1,433 @@
+@@ -0,0 +1,448 @@
 +import {
 +  EnvironmentId,
 +  ProjectId,
@@ -7845,7 +7845,22 @@ index 0000000000..4db21e4977
 +describe("redaction input", () => {
 +  // Uncapped, this backtracks for seconds; a lost tail shows the cut happened first.
 +  it("cuts a long string that makes the patterns backtrack", () => {
-+    expect(redact("a-".repeat(20000) + " tail")).toBe("[redacted]");
++    expect(redact("a-".repeat(20000) + " tail")).toBe("");
++  });
++
++  const straddling = (start: string, rest: string) =>
++    "word ".repeat(1000).slice(0, 5000 - start.length) + start + rest;
++
++  it.each([
++    ["a multi-line quoted value", 'KEY="first\nhunter2 ', 'more"'],
++    ["URL credentials", " https://me:hunter2", "@example.com"],
++    ["a long token", " hunter2abcdefghij", "klmnopqrstuvwxyz0123"],
++  ])("leaves nothing of %s that the cut splits", (_name, start, rest) => {
++    expect(redact(straddling(start, rest))).not.toContain("hunter2");
++  });
++
++  it("keeps unspaced non-ASCII text up to the cut", () => {
++    expect(redact("試".repeat(6000))).toHaveLength(5000);
 +  });
 +});
 +
@@ -7889,10 +7904,10 @@ index 0000000000..4db21e4977
 +});
 diff --git a/apps/web/src/components/working/summaryLogic.ts b/apps/web/src/components/working/summaryLogic.ts
 new file mode 100644
-index 0000000000..29f633c445
+index 0000000000..bdf9829ca4
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryLogic.ts
-@@ -0,0 +1,250 @@
+@@ -0,0 +1,257 @@
 +import { ModelSelection, type ServerProvider } from "@t3tools/contracts";
 +import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 +import * as Schema from "effect/Schema";
@@ -7922,14 +7937,21 @@ index 0000000000..29f633c445
 +/** Some patterns below backtrack badly, so longer input is cut before they run. */
 +const REDACT_LIMIT = 5000;
 +
++/** A cut can split a secret so no pattern knows it, so the word it lands in is dropped whole. */
++function capped(text: string) {
++  if (text.length <= REDACT_LIMIT) return text;
++  let end = REDACT_LIMIT;
++  while (end > 0 && /[!-~]/.test(text.charAt(end - 1))) end--;
++  return text.slice(0, end);
++}
++
 +export function redact(text: string) {
-+  return text
-+    .slice(0, REDACT_LIMIT)
++  return capped(text)
 +    .replace(
 +      /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/gi,
 +      "[redacted]",
 +    )
-+    .replace(/\b(?:export\s+)?[\w.-]+\s*=\s*(?:"[^"]*"|'[^']*'|[^\n]*)/g, "[redacted]")
++    .replace(/\b(?:export\s+)?[\w.-]+\s*=\s*(?:"[^"]*(?:"|$)|'[^']*(?:'|$)|[^\n]*)/g, "[redacted]")
 +    .replace(
 +      /(?:\b[\w+.-]+:\/\/[^\s/]*@|\b(?:bearer|basic)\s+\S+|(?:token|password|passwd|secret|api[-_ ]?key|authorization|cookie|credential|private[-_ ]?key)["']?\s*[: ]\s*[^\n]*|\bpwd["']?\s*:\s*[^\n]*)/gi,
 +      "[redacted]",
