@@ -67,7 +67,7 @@ Home uses the existing decision queue, drawer, live previews and machine warning
 
 While Working is open, the default groups completions for 30 seconds. Interval and manual refreshes share the same limits of one turn at a time, five minutes per project and twelve attempts per hour per environment. Each project sends up to eight threads and 6,000 characters, with at most 600 characters from each final reply. Redaction is best effort. The provider can charge for agent turns.
 
-A fresh helper avoids inheriting a side chat parent's history. The add-on filters its marked ID and title from shell lists and deletes the helper after reading, with a retry for locally recorded leftovers on the next visit. Other clients may see it, and server or provider history may persist. Plan mode and required approvals cannot guarantee tool isolation. Real-client verification remains outstanding.
+A fresh helper avoids inheriting a side chat parent's history. The add-on filters its marked ID and title from shell lists and deletes the helper after reading, with a retry for locally recorded leftovers on the next visit. Cleanup stops only the add-on's own run, then reads the thread again and deletes it only if it still holds nothing else. A helper that cannot be read is left alone and retried; one that someone used is renamed and kept. T3 has no conditional delete, so a message another client sends between that last read and the delete is lost. Generation and cleanup need Web Locks (HTTPS or localhost). Other clients may see it, and server or provider history may persist. Plan mode and required approvals cannot guarantee tool isolation. Real-client verification remains outstanding.
 
 ## Next: "Needs you" action items
 

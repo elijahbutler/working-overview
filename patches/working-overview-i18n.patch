@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 091ca4ad5d..85d6a2c80c 100644
+index 091ca4ad5d..2ff1443b28 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -230,7 +230,7 @@ index 091ca4ad5d..85d6a2c80c 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -322,11 +322,13 @@ index 091ca4ad5d..85d6a2c80c 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -347,10 +349,10 @@ index 091ca4ad5d..85d6a2c80c 100644
    "86e2b95d33827ca8": "Spracheinstellungen",
    "fb3692e31c480e22": "Audio aufnehmen",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1fd34bbe89..e0ae29fc9e 100644
+index 1fd34bbe89..cfe75b7684 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -578,7 +580,7 @@ index 1fd34bbe89..e0ae29fc9e 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -670,11 +672,13 @@ index 1fd34bbe89..e0ae29fc9e 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -695,10 +699,10 @@ index 1fd34bbe89..e0ae29fc9e 100644
    "86e2b95d33827ca8": "Voice settings",
    "fb3692e31c480e22": "Record audio",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97312079..b2995576d4 100644
+index 6b97312079..e788ed21a1 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -926,7 +930,7 @@ index 6b97312079..b2995576d4 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -1018,11 +1022,13 @@ index 6b97312079..b2995576d4 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -1043,10 +1049,10 @@ index 6b97312079..b2995576d4 100644
    "86e2b95d33827ca8": "Ajustes de voz",
    "fb3692e31c480e22": "Grabar audio",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 999d7cb5b5..2949c1fe3b 100644
+index 999d7cb5b5..68da011d2f 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1274,7 +1280,7 @@ index 999d7cb5b5..2949c1fe3b 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -1366,11 +1372,13 @@ index 999d7cb5b5..2949c1fe3b 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -1391,10 +1399,10 @@ index 999d7cb5b5..2949c1fe3b 100644
    "86e2b95d33827ca8": "Paramètres vocaux",
    "fb3692e31c480e22": "Enregistrer un son",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8f7e171f89..175d4d1258 100644
+index 8f7e171f89..6936768123 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1622,7 +1630,7 @@ index 8f7e171f89..175d4d1258 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -1714,11 +1722,13 @@ index 8f7e171f89..175d4d1258 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -1739,10 +1749,10 @@ index 8f7e171f89..175d4d1258 100644
    "86e2b95d33827ca8": "音声設定",
    "fb3692e31c480e22": "録音する",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9ffcc827e..942a9a3e21 100644
+index b9ffcc827e..d323083792 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1970,7 +1980,7 @@ index b9ffcc827e..942a9a3e21 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -2062,11 +2072,13 @@ index b9ffcc827e..942a9a3e21 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -2087,10 +2099,10 @@ index b9ffcc827e..942a9a3e21 100644
    "86e2b95d33827ca8": "음성 설정",
    "fb3692e31c480e22": "오디오 녹음",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fdc32c617..13cac8e725 100644
+index 5fdc32c617..2b231fc2a5 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2318,7 +2330,7 @@ index 5fdc32c617..13cac8e725 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -2410,11 +2422,13 @@ index 5fdc32c617..13cac8e725 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -2435,10 +2449,10 @@ index 5fdc32c617..13cac8e725 100644
    "86e2b95d33827ca8": "Ustawienia głosu",
    "fb3692e31c480e22": "Nagraj dźwięk",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 83e4a42160..8177cac6a1 100644
+index 83e4a42160..55e20507e6 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2666,7 +2680,7 @@ index 83e4a42160..8177cac6a1 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -2758,11 +2772,13 @@ index 83e4a42160..8177cac6a1 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -2783,10 +2799,10 @@ index 83e4a42160..8177cac6a1 100644
    "86e2b95d33827ca8": "Configurações de voz",
    "fb3692e31c480e22": "Gravar áudio",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index e99bc9f7d3..f8fa74a866 100644
+index e99bc9f7d3..c1b895e47c 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3014,7 +3030,7 @@ index e99bc9f7d3..f8fa74a866 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -3106,11 +3122,13 @@ index e99bc9f7d3..f8fa74a866 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -3131,10 +3149,10 @@ index e99bc9f7d3..f8fa74a866 100644
    "86e2b95d33827ca8": "Настройки голоса",
    "fb3692e31c480e22": "Записать аудио",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 13fac5663b..80b4bd3df7 100644
+index 13fac5663b..04ae9b07dd 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3362,7 +3380,7 @@ index 13fac5663b..80b4bd3df7 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -3454,11 +3472,13 @@ index 13fac5663b..80b4bd3df7 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],
@@ -3479,10 +3499,10 @@ index 13fac5663b..80b4bd3df7 100644
    "86e2b95d33827ca8": "Röstinställningar",
    "fb3692e31c480e22": "Spela in ljud",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 57c66034d0..bb2b8a7f6b 100644
+index 57c66034d0..d862621f99 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -1,4 +1,343 @@
+@@ -1,4 +1,345 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3710,7 +3730,7 @@ index 57c66034d0..bb2b8a7f6b 100644
 +  "5eb8c8980296dbfb": "Next",
 +  "6eed33801b377010": "Refresh AI summary",
 +  "e122e40f20b83d92": "AI summary",
-+  "0cb387de40eefb16": "Automatic updates need HTTPS or localhost. Use refresh.",
++  "9590a005afefb0da": "AI summaries need a secure connection (HTTPS or localhost) in this window.",
 +  "af996141c7a89112": "When a thread finishes",
 +  "4618cfede1f48149": "Every 5 minutes",
 +  "51793704e1252cce": "Every 15 minutes",
@@ -3802,11 +3822,13 @@ index 57c66034d0..bb2b8a7f6b 100644
 +  "9761d1b3b80e1295": "This computer has reached 12 summaries in the past hour.",
 +  "995121ae3e62080c": "No changes since the last summary.",
 +  "d288a52e27b2669a": "Paused (usage limit)",
++  "be5e76dbe45d9f7d": "Paused (sign-in needed)",
 +  "d050728e32da8d96": "The model used a tool, so the run was stopped",
 +  "b0ec643a7130c398": "The reply wasn't in the expected format",
 +  "8b5f8191586f3439": "Couldn't start the summary: this computer has no project to run it in",
 +  "9d017b87a9db7ef2": "The summary run was stopped",
 +  "294c00b9cf8f832d": "Couldn't start the summary",
++  "d20cc4ddb76db500": ["Paused until ", ["time"], " (sign-in needed)"],
 +  "03449be992fb9530": ["Paused until ", ["time"], " (usage limit)"],
 +  "c785f834d24baa7d": ["Couldn't start the summary: ", ["reason"]],
 +  "5ad707989e48b5dc": ["The summary run failed: ", ["reason"]],

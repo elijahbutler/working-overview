@@ -250,6 +250,27 @@ index 97ecbb49cc..8b357eb263 100644
  const EMPTY_PROVIDER_ENTRIES: ReadonlyMap<string, SidebarProviderEntry> = new Map();
  const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
  const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
+diff --git a/apps/web/src/components/ThreadNotificationCoordinator.tsx b/apps/web/src/components/ThreadNotificationCoordinator.tsx
+index eb9805034a..a20f6c4356 100644
+--- a/apps/web/src/components/ThreadNotificationCoordinator.tsx
++++ b/apps/web/src/components/ThreadNotificationCoordinator.tsx
+@@ -34,6 +34,7 @@ import {
+   unlockNotificationAudio,
+ } from "../threadNotifications";
+ import { resolveBackgroundThreadRequest } from "./backgroundThreadAnnouncement";
++import { isSummaryHelper } from "./working/summaryHelper";
+ import {
+   resolveThreadListStatus,
+   type ThreadListStatus,
+@@ -306,6 +307,8 @@ export function startThreadNotifications(
+     const delegatedUnderParent = registry.get(environmentThreadShells.delegatedUnderParentAtom);
+     const changed: Array<[NotificationState | undefined, NotificationState]> = [];
+     for (const rawThread of threads) {
++      // Hidden summary helpers are not the user's threads.
++      if (isSummaryHelper(rawThread)) continue;
+       if (
+         isShownUnderParent(
+           { environmentId, threadId: rawThread.id },
 diff --git a/apps/web/src/components/ThreadStatusIndicators.tsx b/apps/web/src/components/ThreadStatusIndicators.tsx
 index 75326ea742..832798440f 100644
 --- a/apps/web/src/components/ThreadStatusIndicators.tsx
@@ -956,10 +977,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..370329ad53
+index 0000000000..6bcd8812f8
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,538 @@
+@@ -0,0 +1,543 @@
 +import { CardSummaries } from "./WorkingSummaries";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -1408,7 +1429,12 @@ index 0000000000..370329ad53
 +          {chips.hidden.length ? (
 +            <Tooltip>
 +              <TooltipTrigger
-+                render={<span className="text-xs text-muted-foreground tabular-nums" />}
++                render={
++                  <span
++                    tabIndex={0}
++                    className="rounded text-xs text-muted-foreground tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
++                  />
++                }
 +              >
 +                +{chips.hidden.length}
 +              </TooltipTrigger>
@@ -1500,10 +1526,10 @@ index 0000000000..370329ad53
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..6a37707e96
+index 0000000000..b892950597
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1637 @@
+@@ -0,0 +1,1666 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1598,6 +1624,11 @@ index 0000000000..6a37707e96
 +  isDrawerTriaged,
 +  isWorkingDrawerListed,
 +  isRecordedTriageConfirmed,
++  keepTriagedDrawer,
++  withTriageClaim,
++  trackStartingDeadlines,
++  expiredStarting,
++  nextStartingDeadline,
 +  recordDrawerTriage,
 +  matchesWorkingOverviewQuery,
 +  retainFailureOnOpen,
@@ -1606,7 +1637,6 @@ index 0000000000..6a37707e96
 +  resolveLauncherProjectKey,
 +  resolveWorkingEmptyState,
 +  summarizeWorkingEnvironmentIssues,
-+  WORKING_STARTING_TIMEOUT_MS,
 +  WORKING_OVERVIEW_SECTIONS,
 +  workingThreadKey,
 +  type WorkingDecision,
@@ -1805,18 +1835,30 @@ index 0000000000..6a37707e96
 +      timedOut: new Set(startingIds.filter((id) => startingTimeout.timedOut.has(id))),
 +    });
 +  }
-+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timer: marks machines still starting after T3's 15 s connection timeout as unresponsive
++  // Each machine keeps the deadline it got when it was first seen starting.
++  const startingDeadlinesRef = useRef<ReadonlyMap<string, number>>(new Map());
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- timer: marks each machine still starting after T3's 15 s connection timeout as unresponsive
 +  useEffect(() => {
-+    if (startingIdsKey === "") return;
-+    const timer = setTimeout(() => {
-+      setStartingTimeout((current) =>
-+        current.key === startingIdsKey
-+          ? { key: startingIdsKey, timedOut: new Set(startingIdsKey.split("\0")) }
-+          : current,
-+      );
-+    }, WORKING_STARTING_TIMEOUT_MS);
++    const deadlines = trackStartingDeadlines(
++      startingDeadlinesRef.current,
++      startingIdsKey === "" ? [] : startingIdsKey.split("\0"),
++      Date.now(),
++    );
++    startingDeadlinesRef.current = deadlines;
++    const next = nextStartingDeadline(deadlines, startingTimeout.timedOut);
++    if (next === null) return;
++    const timer = setTimeout(
++      () => {
++        setStartingTimeout((current) =>
++          current.key === startingIdsKey
++            ? { key: startingIdsKey, timedOut: expiredStarting(deadlines, Date.now()) }
++            : current,
++        );
++      },
++      Math.max(0, next - Date.now()),
++    );
 +    return () => clearTimeout(timer);
-+  }, [startingIdsKey]);
++  }, [startingIdsKey, startingTimeout.timedOut]);
 +  const environmentIssues = summarizeWorkingEnvironmentIssues(
 +    environmentConnections,
 +    liveShellEnvironmentIds,
@@ -2045,15 +2087,12 @@ index 0000000000..6a37707e96
 +          new Date(nowMs).toISOString(),
 +        ),
 +    });
-+    if (triaged && openDrawer.openedAsDecision === true && !prefs.autoAdvanceOnTriage) {
-+      // Without auto-advance, an answered decision stays open like any inbox thread.
-+      const kept = { ...openDrawer, openedAsDecision: false };
++    if (triaged && !prefs.autoAdvanceOnTriage) {
++      const kept = keepTriagedDrawer(openDrawer);
 +      effectiveDrawer = kept;
 +      setOpenDrawer(kept);
 +    } else if (triaged) {
-+      const next = prefs.autoAdvanceOnTriage
-+        ? findNextAttentionEntry(sections, anchorKey, openDrawer.queueOrder)
-+        : null;
++      const next = findNextAttentionEntry(sections, anchorKey, openDrawer.queueOrder);
 +      const replacement = next ? drawerStateForQueueItem(next) : null;
 +      effectiveDrawer = replacement;
 +      setOpenDrawer(replacement);
@@ -2099,6 +2138,12 @@ index 0000000000..6a37707e96
 +  }
 +  const nextAttentionEntry = findNextAttentionEntry(
 +    sections,
++    activeQueueKey,
++    effectiveDrawer?.queueOrder,
++  );
++  // The header badge counts every searched decision, including ones the focus filter hides.
++  const badgeEntry = findNextAttentionEntry(
++    searchedSections,
 +    activeQueueKey,
 +    effectiveDrawer?.queueOrder,
 +  );
@@ -2363,23 +2408,24 @@ index 0000000000..6a37707e96
 +    async (thread: SidebarThreadSummary, action: TriageAction) => {
 +      const ref = scopeThreadRef(thread.environmentId, thread.id);
 +      const key = workingThreadKey(thread);
-+      const inFlight = triageInFlightRef.current;
-+      if (inFlight.has(key)) return;
-+      inFlight.add(key);
-+      const drawerInstance = drawerInstanceFor(key);
-+      beginPendingTriage(key, action);
-+      const result =
-+        action === "settle"
-+          ? await settleThread(ref)
-+          : action === "unsettle"
-+            ? await unsettleThread(ref)
-+            : await unsnoozeThread(ref);
-+      if (result._tag === "Success" && action === "settle") {
-+        markDrawerTriaged(drawerInstance, "settle");
-+      }
-+      endPendingTriage(key, action);
-+      inFlight.delete(key);
-+      reportTriageFailure(action, result);
++      await withTriageClaim(triageInFlightRef.current, key, async () => {
++        const drawerInstance = drawerInstanceFor(key);
++        beginPendingTriage(key, action);
++        try {
++          const result =
++            action === "settle"
++              ? await settleThread(ref)
++              : action === "unsettle"
++                ? await unsettleThread(ref)
++                : await unsnoozeThread(ref);
++          if (result._tag === "Success" && action === "settle") {
++            markDrawerTriaged(drawerInstance, "settle");
++          }
++          reportTriageFailure(action, result);
++        } finally {
++          endPendingTriage(key, action);
++        }
++      });
 +    },
 +  );
 +
@@ -2393,13 +2439,20 @@ index 0000000000..6a37707e96
 +    async (thread: SidebarThreadSummary, snoozedUntil: string) => {
 +      const ref = scopeThreadRef(thread.environmentId, thread.id);
 +      const key = workingThreadKey(thread);
-+      const wasSnoozed = effectiveSnoozed(thread, { now: new Date().toISOString() });
-+      const drawerInstance = drawerInstanceFor(key);
-+      beginPendingTriage(key, "snooze");
-+      const result = await snoozeThread(ref, snoozedUntil);
-+      if (result._tag === "Success" && !wasSnoozed) markDrawerTriaged(drawerInstance, "snooze");
-+      endPendingTriage(key, "snooze");
-+      reportTriageFailure("snooze", result);
++      await withTriageClaim(triageInFlightRef.current, key, async () => {
++        const wasSnoozed = effectiveSnoozed(thread, { now: new Date().toISOString() });
++        const drawerInstance = drawerInstanceFor(key);
++        beginPendingTriage(key, "snooze");
++        try {
++          const result = await snoozeThread(ref, snoozedUntil);
++          if (result._tag === "Success" && !wasSnoozed) {
++            markDrawerTriaged(drawerInstance, "snooze");
++          }
++          reportTriageFailure("snooze", result);
++        } finally {
++          endPendingTriage(key, "snooze");
++        }
++      });
 +    },
 +  );
 +
@@ -2653,7 +2706,9 @@ index 0000000000..6a37707e96
 +                      type="button"
 +                      variant="default"
 +                      size="xs-pill"
-+                      onClick={handleNextAttention}
++                      onClick={() => {
++                        if (badgeEntry) openQueueItem(badgeEntry);
++                      }}
 +                    />
 +                  }
 +                >
@@ -3366,10 +3421,10 @@ index 0000000000..def5b49318
 +}
 diff --git a/apps/web/src/components/working/WorkingQuickNewThread.tsx b/apps/web/src/components/working/WorkingQuickNewThread.tsx
 new file mode 100644
-index 0000000000..8421a06198
+index 0000000000..c0bb7a8de6
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingQuickNewThread.tsx
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,205 @@
 +import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 +import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 +import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
@@ -3387,6 +3442,7 @@ index 0000000000..8421a06198
 +import { Spinner } from "../ui/spinner";
 +import { Textarea } from "../ui/textarea";
 +import { toastManager } from "../ui/toast";
++import { retainedLauncherProject } from "./workingOverview.logic";
 +
 +/** Projects the launcher can start a thread on: those whose connection may operate threads. */
 +export function quickStartProjects<P extends { readonly environmentId: EnvironmentId }>(
@@ -3442,10 +3498,10 @@ index 0000000000..8421a06198
 +    ? scopedProjectKey(scopeProjectRef(activeProject.environmentId, activeProject.id))
 +    : "";
 +
-+  const changeOpen = (nextOpen: boolean) => {
++  const changeOpen = (nextOpen: boolean, keptPrompt = prompt) => {
 +    onOpenChange(nextOpen);
-+    // The next opening starts from the project the page captures then.
-+    if (!nextOpen) setSelectedProjectKey(null);
++    // An empty launcher starts next time from the project the page captures then.
++    if (!nextOpen) setSelectedProjectKey(retainedLauncherProject(keptPrompt, chosenProjectKey));
 +  };
 +
 +  const handleSubmit = async () => {
@@ -3459,7 +3515,7 @@ index 0000000000..8421a06198
 +      );
 +      if (opened !== null) {
 +        setPrompt("");
-+        changeOpen(false);
++        changeOpen(false, "");
 +      }
 +    } catch (error) {
 +      toastManager.add({
@@ -3724,10 +3780,10 @@ index 0000000000..17f6d0df39
 +}
 diff --git a/apps/web/src/components/working/WorkingSummaries.tsx b/apps/web/src/components/working/WorkingSummaries.tsx
 new file mode 100644
-index 0000000000..80a30f275d
+index 0000000000..ef3798231d
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingSummaries.tsx
-@@ -0,0 +1,402 @@
+@@ -0,0 +1,398 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import {
@@ -3741,6 +3797,7 @@ index 0000000000..80a30f275d
 +import { T, useGT, useMessages } from "gt-react";
 +import { RefreshCwIcon } from "lucide-react";
 +import { useEffect, useSyncExternalStore } from "react";
++import { useNowMinute } from "../../hooks/useNowMinute";
 +import { useStableCallback } from "../../hooks/useStableCallback";
 +import { appAtomRegistry } from "../../rpc/atomRegistry";
 +import {
@@ -3753,12 +3810,10 @@ index 0000000000..80a30f275d
 +import { readEnvironmentScope } from "../../state/session";
 +import { environmentThreadShells, threadEnvironment } from "../../state/threads";
 +import { Button } from "../ui/button";
-+import { Tooltip, TooltipPopup, TooltipTrigger } from "../ui/tooltip";
 +import {
 +  helperHome,
 +  type SummaryGroup,
 +  summaryKeys,
-+  type SummarySource,
 +  summarySources,
 +  summaryThreads,
 +} from "./summaryCard";
@@ -3855,6 +3910,8 @@ index 0000000000..80a30f275d
 +  const { consent, timing } = prefs;
 +  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- own the completion clock, tab lock and cancellable provider turn while this computer is connected
 +  useEffect(() => {
++    // Without Web Locks nothing is generated or swept here; the card says why.
++    if (!navigator.locks) return;
 +    const { commands } = latest();
 +    const current = readPreference(id);
 +    if (current.consent !== consent || current.timing !== timing) return;
@@ -3862,24 +3919,13 @@ index 0000000000..80a30f275d
 +    const controller = new AbortController();
 +    const { signal } = controller;
 +    const schedule = new SummarySchedule(current.timing, Date.now());
-+    // Without Web Locks another tab could sweep a live helper or start a second turn, so this
-+    // tab only runs what the user asks for.
-+    const automatic = Boolean(navigator.locks);
-+    let swept = !automatic;
++    let swept = false;
 +    let running = false;
 +    const keys = new Set<string>();
 +    const sources = () => summarySources(latest().getCards(), latest().groups);
-+    const eligible = (source: SummarySource) =>
-+      !blocked(id, source.key, helperHome(id, source), consent ?? "");
 +    const process = async (manual?: string) => {
 +      const now = Date.now();
-+      if (
-+        automatic &&
-+        consent &&
-+        timing !== "finish" &&
-+        timing !== "manual" &&
-+        schedule.intervalDue(now)
-+      )
++      if (consent && timing !== "finish" && timing !== "manual" && schedule.intervalDue(now))
 +        schedule.observe(
 +          sources().flatMap(({ key, threads }) =>
 +            threads.map((thread) => ({
@@ -3890,11 +3936,18 @@ index 0000000000..80a30f275d
 +          ),
 +          now,
 +        );
-+      const ready = new Set(automatic ? schedule.ready(now) : []);
-+      const listed = selection && consent && (manual || ready.size) ? sources() : [];
-+      const source = listed.find((item) =>
-+        manual ? item.key === manual : ready.has(item.key) && eligible(item),
-+      );
++      // Reading the cards costs a rebuild, so only a request or a due project does.
++      const wanted = selection && consent && (manual || schedule.ready(now).length);
++      const listed = wanted ? sources() : [];
++      const source = manual
++        ? listed.find((item) => item.key === manual)
++        : wanted
++          ? schedule.pick(
++              now,
++              listed,
++              (item) => blocked(id, item.key, helperHome(id, item), consent ?? "")?.kind ?? null,
++            )
++          : undefined;
 +      const card = manual ?? source?.key;
 +      if (card) keys.add(card);
 +      const busy = () => {
@@ -3964,14 +4017,14 @@ index 0000000000..80a30f275d
 +      );
 +    };
 +    const unsubscribe =
-+      automatic && consent && timing === "finish"
++      consent && timing === "finish"
 +        ? appAtomRegistry.subscribe(environmentThreadShells.quietThreadShellsAtom, observe)
 +        : null;
 +    if (unsubscribe) observe();
 +    refresh = tick;
 +    tick();
 +    const timer = setInterval(() => {
-+      if (!automatic || (swept && (!consent || timing === "manual"))) {
++      if (swept && (!consent || timing === "manual")) {
 +        clearInterval(timer);
 +        return;
 +      }
@@ -4056,6 +4109,8 @@ index 0000000000..80a30f275d
 +  const live = useAtomValue(liveShellEnvironmentIdsAtom);
 +  const gt = useGT();
 +  const m = useMessages();
++  // Minute ticks move a pause's end from "another day" to today without reading the clock here.
++  const nowMs = Date.parse(`${useNowMinute()}:00.000Z`);
 +  const read = () => notices.get(card.key);
 +  const stored = useSyncExternalStore(subscribe, read, read);
 +  if (!prefs.selection || !prefs.consent) return null;
@@ -4079,30 +4134,27 @@ index 0000000000..80a30f275d
 +        <T>AI summary</T>
 +        {` · ${prefs.selection.model}`}
 +        {result ? ` · ${ago(result.at)}` : null}
-+        <Button
-+          size="icon-sm"
-+          variant="ghost"
-+          aria-label={gt`Refresh AI summary`}
-+          disabled={!available || note?.kind === "pending"}
-+          onClick={() => refresh?.(card.key)}
-+        >
-+          <RefreshCwIcon aria-hidden="true" />
-+        </Button>
++        {navigator.locks ? (
++          <Button
++            size="icon-sm"
++            variant="ghost"
++            aria-label={gt`Refresh AI summary`}
++            disabled={!available || note?.kind === "pending"}
++            onClick={() => refresh?.(card.key)}
++          >
++            <RefreshCwIcon aria-hidden="true" />
++          </Button>
++        ) : null}
 +      </div>
-+      {!navigator.locks && prefs.timing !== "manual" ? (
++      {!navigator.locks ? (
 +        <p className="text-xs text-muted-foreground">
-+          <T>Automatic updates need HTTPS or localhost. Use refresh.</T>
++          <T>AI summaries need a secure connection (HTTPS or localhost) in this window.</T>
 +        </p>
 +      ) : null}
 +      {note ? (
-+        <Tooltip>
-+          <TooltipTrigger
-+            render={<p role="status" className="truncate text-xs text-muted-foreground" />}
-+          >
-+            {noteText(note, m)}
-+          </TooltipTrigger>
-+          <TooltipPopup side="top">{noteText(note, m)}</TooltipPopup>
-+        </Tooltip>
++        <p role="status" className="break-words text-xs text-muted-foreground">
++          {noteText(note, m, nowMs)}
++        </p>
 +      ) : null}
 +      {result &&
 +        !(note && failures.has(note.kind)) &&
@@ -4132,10 +4184,10 @@ index 0000000000..80a30f275d
 +}
 diff --git a/apps/web/src/components/working/WorkingSummarySettings.tsx b/apps/web/src/components/working/WorkingSummarySettings.tsx
 new file mode 100644
-index 0000000000..443d336a50
+index 0000000000..0fd65fe9c4
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingSummarySettings.tsx
-@@ -0,0 +1,293 @@
+@@ -0,0 +1,300 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import {
 +  AuthOrchestrationOperateScope,
@@ -4176,11 +4228,12 @@ index 0000000000..443d336a50
 +function SummaryForm({
 +  id,
 +  prefs,
-+  dialog = false,
++  onDismiss,
 +}: {
 +  id: EnvironmentId;
 +  prefs: Preference;
-+  dialog?: boolean;
++  /** Set in the welcome dialog, which offers "Not now". */
++  onDismiss?: () => void;
 +}) {
 +  const gt = useGT();
 +  const m = useMessages();
@@ -4351,8 +4404,8 @@ index 0000000000..443d336a50
 +        </SelectPopup>
 +      </Select>
 +      <div className="flex flex-wrap justify-end gap-2">
-+        {dialog ? (
-+          <Button variant="outline" onClick={() => savePreference(id, off)}>
++        {onDismiss ? (
++          <Button variant="outline" onClick={onDismiss}>
 +            <T>Not now</T>
 +          </Button>
 +        ) : null}
@@ -4408,12 +4461,18 @@ index 0000000000..443d336a50
 +
 +export function SummaryWelcome({ id, label }: { id: EnvironmentId; label: string }) {
 +  const prefs = useSummaryPreference(id);
-+  if (prefs !== off) return null;
++  // Held here too, so the dialog closes even when storage refuses the write.
++  const [dismissed, setDismissed] = useState(false);
++  if (dismissed || prefs !== off) return null;
++  const dismiss = () => {
++    setDismissed(true);
++    savePreference(id, off);
++  };
 +  return (
 +    <Dialog
 +      open
 +      onOpenChange={(open) => {
-+        if (!open) savePreference(id, off);
++        if (!open) dismiss();
 +      }}
 +    >
 +      <DialogPopup>
@@ -4423,7 +4482,7 @@ index 0000000000..443d336a50
 +          </DialogTitle>
 +        </DialogHeader>
 +        <DialogPanel>
-+          <SummaryForm id={id} prefs={prefs} dialog />
++          <SummaryForm id={id} prefs={prefs} onDismiss={dismiss} />
 +        </DialogPanel>
 +      </DialogPopup>
 +    </Dialog>
@@ -4431,10 +4490,10 @@ index 0000000000..443d336a50
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawer.tsx b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 new file mode 100644
-index 0000000000..cfd1e9ff4d
+index 0000000000..2d7ab5a54a
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawer.tsx
-@@ -0,0 +1,586 @@
+@@ -0,0 +1,588 @@
 +import {
 +  scopedThreadKey,
 +  scopeProjectRef,
@@ -4488,7 +4547,7 @@ index 0000000000..cfd1e9ff4d
 +import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 +import { textDirection } from "../../textDirection";
 +import { popOutThread } from "../../threadPopoutActions";
-+import { useThreadPopout } from "../../threadPopoutStore";
++import { threadPopoutsSupported, useThreadPopout } from "../../threadPopoutStore";
 +import type { SidebarThreadSummary } from "../../types";
 +import ChatView from "../ChatView";
 +import type { ChatComposerHandle } from "../chat/ChatComposer";
@@ -4925,22 +4984,24 @@ index 0000000000..cfd1e9ff4d
 +
 +          <Separator orientation="vertical" className="mx-1 h-4" />
 +
-+          <SharedTooltipTrigger
-+            render={
-+              <Button
-+                type="button"
-+                variant="ghost-muted"
-+                size="icon-xs"
-+                aria-label={gt`Pop out thread window`}
-+                disabled={shell === null}
-+                onClick={() => popOutThread(threadRef, m)}
-+              />
-+            }
-+            label={gt`Pop out window`}
-+            side="bottom"
-+          >
-+            <PictureInPicture2Icon aria-hidden />
-+          </SharedTooltipTrigger>
++          {threadPopoutsSupported ? (
++            <SharedTooltipTrigger
++              render={
++                <Button
++                  type="button"
++                  variant="ghost-muted"
++                  size="icon-xs"
++                  aria-label={gt`Pop out thread window`}
++                  disabled={shell === null}
++                  onClick={() => popOutThread(threadRef, m)}
++                />
++              }
++              label={gt`Pop out window`}
++              side="bottom"
++            >
++              <PictureInPicture2Icon aria-hidden />
++            </SharedTooltipTrigger>
++          ) : null}
 +
 +          <SharedTooltipTrigger
 +            render={
@@ -6510,10 +6571,10 @@ index 0000000000..4e2dc915aa
 +}
 diff --git a/apps/web/src/components/working/summaryClient.ts b/apps/web/src/components/working/summaryClient.ts
 new file mode 100644
-index 0000000000..ab8b5d928d
+index 0000000000..c708169ca5
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryClient.ts
-@@ -0,0 +1,164 @@
+@@ -0,0 +1,191 @@
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import {
 +  createEnvironmentRpcCommand,
@@ -6523,6 +6584,7 @@ index 0000000000..ab8b5d928d
 +import { connectionAtomRuntime } from "../../connection/runtime";
 +import { appAtomRegistry } from "../../rpc/atomRegistry";
 +import { projectEnvironment } from "../../state/projects";
++import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 +import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 +import { useAtomCommand } from "../../state/use-atom-command";
 +import { useOrchestrationCommand } from "../../state/use-orchestration-command";
@@ -6530,7 +6592,13 @@ index 0000000000..ab8b5d928d
 +import { helperMessageId, helperTitle, keptTitle } from "./summaryHelper";
 +import { readOwned, writeOwned } from "./summaryStorage";
 +import { minute } from "./summaryLogic";
-+import { helperUpdate, limited, readHelperState } from "./summaryThread";
++import {
++  absentFromLiveList,
++  helperActiveRun,
++  helperUpdate,
++  refusal,
++  readHelperState,
++} from "./summaryThread";
 +
 +const options = { reportFailure: false };
 +// A one-shot read from the server, so the delete guard never trusts a cached stream.
@@ -6555,6 +6623,11 @@ index 0000000000..ab8b5d928d
 +      environmentId,
 +      readOwned(environmentId).filter((id) => id !== threadId),
 +    );
++  const read = async (input: Parameters<typeof readThread>[0]["input"]) => {
++    const result = await readThread({ environmentId, input });
++    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
++    return result.value;
++  };
 +  return {
 +    async start(threadId, projectId, modelSelection, title, text) {
 +      const createdAt = new Date().toISOString();
@@ -6588,8 +6661,12 @@ index 0000000000..ab8b5d928d
 +      });
 +      if (result._tag === "Failure") {
 +        const error = squashAtomCommandFailure(result);
-+        if (limited.test(String(error)))
-+          throw new SummaryPaused({ until: Date.now() + 60 * minute });
++        const refused = refusal(String(error));
++        if (refused)
++          throw new SummaryPaused({
++            until: Date.now() + 60 * minute,
++            signIn: refused === "signin",
++          });
 +        throw error;
 +      }
 +    },
@@ -6633,16 +6710,23 @@ index 0000000000..ab8b5d928d
 +      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
 +    },
 +    async interrupt(threadId) {
-+      const result = await interrupt({ environmentId, input: { threadId } });
++      // Bounded like inspect: cleanup holds the lock while it waits.
++      const unanswered = Promise.withResolvers<never>();
++      const timeout = setTimeout(
++        () => unanswered.reject(new Error("The environment did not answer")),
++        15000,
++      );
++      const { runs } = await Promise.race([
++        read({ threadId, fields: ["runs"] }),
++        unanswered.promise,
++      ]).finally(() => clearTimeout(timeout));
++      const runId = helperActiveRun(runs, threadId);
++      if (runId === null) return;
++      const result = await interrupt({ environmentId, input: { threadId, runId } });
 +      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
 +    },
 +    owned: () => readOwned(environmentId),
 +    async inspect(threadId) {
-+      const read = async (input: Parameters<typeof readThread>[0]["input"]) => {
-+        const result = await readThread({ environmentId, input });
-+        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-+        return result.value;
-+      };
 +      const unanswered = Promise.withResolvers<null>();
 +      const timeout = setTimeout(() => unanswered.resolve(null), 15000);
 +      try {
@@ -6671,6 +6755,10 @@ index 0000000000..ab8b5d928d
 +      }
 +      release(threadId);
 +    },
++    releaseIfAbsent(threadId) {
++      const live = appAtomRegistry.get(liveShellEnvironmentIdsAtom).has(environmentId);
++      if (absentFromLiveList(live, shellThreads(), threadId)) release(threadId);
++    },
 +    async remove(threadId) {
 +      const result = await remove({ environmentId, input: { threadId } });
 +      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
@@ -6680,10 +6768,10 @@ index 0000000000..ab8b5d928d
 +}
 diff --git a/apps/web/src/components/working/summaryEngine.test.ts b/apps/web/src/components/working/summaryEngine.test.ts
 new file mode 100644
-index 0000000000..38bb01cfa9
+index 0000000000..4a58846194
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryEngine.test.ts
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,394 @@
 +import {
 +  EnvironmentId,
 +  MessageId,
@@ -6706,7 +6794,14 @@ index 0000000000..38bb01cfa9
 +import { evidence, minute, off } from "./summaryLogic";
 +import { requestSummary } from "./summaryRequest";
 +import { readCache, readOwned, savePreference } from "./summaryStorage";
-+import { helperReply, isToolItem, readHelperState } from "./summaryThread";
++import {
++  absentFromLiveList,
++  helperActiveRun,
++  helperReply,
++  helperUpdate,
++  isToolItem,
++  readHelperState,
++} from "./summaryThread";
 +
 +const id = helperId("12345678-1234-1234-1234-123456789012");
 +const mine = helperMessageId(id);
@@ -6778,6 +6873,7 @@ index 0000000000..38bb01cfa9
 +    inspect: vi.fn(async () => state()),
 +    adopt: vi.fn(async () => {}),
 +    remove: vi.fn(async () => {}),
++    releaseIfAbsent: vi.fn(),
 +    ...overrides,
 +  };
 +  const controller = new AbortController();
@@ -6802,27 +6898,68 @@ index 0000000000..38bb01cfa9
 +    expect(commands.adopt).not.toHaveBeenCalled();
 +  });
 +
-+  const unsafe: [string, Partial<HelperClient>][] = [
++  const used: [string, Partial<HelperClient>][] = [
 +    ["an extra user message", { inspect: async () => state({ messages: [mine, followUp] }) }],
 +    ["an extra user turn item", { inspect: async () => state({ sent: [mine, followUp] }) }],
 +    ["only someone else's message", { inspect: async () => state({ messages: [followUp] }) }],
 +    ["a second turn", { inspect: async () => state({ runs: [mine, followUp] }) }],
-+    ["no turn", { inspect: async () => state({ runs: [] }) }],
++    [
++      "a second turn that pushed ours out of the window",
++      { inspect: async () => state({ runs: [mine, followUp], sent: [followUp] }) },
++    ],
 +    ["a side chat", { inspect: async () => state({ transfers: [id] }) }],
 +    ["a child thread", { inspect: async () => state({ children: [id] }) }],
 +    ["a subagent", { inspect: async () => state({ subagents: 1 }) }],
-+    ["a missing marker", { inspect: async () => state({ title: "My notes" }) }],
-+    ["a window that lost our message", { inspect: async () => state({ sent: [followUp] }) }],
-+    ["unreadable state", { inspect: async () => null }],
-+    ["a failing read", { inspect: () => Promise.reject(new Error("offline")) }],
-+    ["a foreign ID", { owned: () => [] }],
++    ["a changed title", { inspect: async () => state({ title: "My notes" }) }],
 +  ];
-+  it.each(unsafe)("keeps and releases a thread with %s", async (_name, overrides) => {
++  it.each(used)("keeps and releases a thread with %s", async (_name, overrides) => {
 +    const { commands } = fake(overrides);
 +    await disposeHelper(commands, id, true);
 +    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id);
 +    expect(commands.remove).not.toHaveBeenCalled();
-+    expect(commands.interrupt).not.toHaveBeenCalled();
++  });
++
++  const unproven: [string, Partial<HelperClient>][] = [
++    ["no turn", { inspect: async () => state({ runs: [] }) }],
++    ["a window that lost our message", { inspect: async () => state({ sent: [] }) }],
++    ["unreadable state", { inspect: async () => null }],
++    ["a failing read", { inspect: () => Promise.reject(new Error("offline")) }],
++    ["a foreign ID", { owned: () => [] }],
++  ];
++  it.each(unproven)("leaves a thread alone and owned with %s", async (_name, overrides) => {
++    const { commands } = fake(overrides);
++    await expect(disposeHelper(commands, id, true)).rejects.toThrow();
++    expect(commands.adopt).not.toHaveBeenCalled();
++    expect(commands.remove).not.toHaveBeenCalled();
++  });
++
++  it("interrupts before the read that allows the delete", async () => {
++    const calls: string[] = [];
++    const { commands } = fake({
++      interrupt: async () => void calls.push("interrupt"),
++      inspect: async () => (calls.push("inspect"), state()),
++      remove: async () => void calls.push("remove"),
++    });
++    await disposeHelper(commands, id, true);
++    expect(calls).toEqual(["interrupt", "inspect", "remove"]);
++  });
++
++  it("keeps a thread that someone wrote to while it was being interrupted", async () => {
++    let written = false;
++    const { commands } = fake({
++      interrupt: async () => void (written = true),
++      inspect: async () => state(written ? { messages: [mine, followUp] } : {}),
++    });
++    await disposeHelper(commands, id, true);
++    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id);
++    expect(commands.remove).not.toHaveBeenCalled();
++  });
++
++  it("retries an unreadable leftover later", async () => {
++    const { commands } = fake({ inspect: async () => null });
++    const backoff: SweepBackoff = new Map();
++    await sweepHelpers(commands, [{ id }], backoff);
++    expect(backoff.get(id)?.failures).toBe(1);
 +  });
 +
 +  it("guards the live cleanup and still returns the summary", async () => {
@@ -6855,6 +6992,69 @@ index 0000000000..38bb01cfa9
 +    await vi.waitFor(() => expect(commands.remove).toHaveBeenCalledWith(id));
 +    expect(commands.interrupt).toHaveBeenCalledWith(id);
 +    expect(commands.watch).not.toHaveBeenCalled();
++  });
++
++  it("cleans up a late launch under the cross-tab lock, or leaves it for the sweep", async () => {
++    for (const free of [true, false]) {
++      const request = vi.fn(
++        async (_name: string, _options: unknown, held: (lock: object | null) => Promise<void>) =>
++          held(free ? {} : null),
++      );
++      vi.stubGlobal("navigator", { locks: { request } });
++      const launch = Promise.withResolvers<void>();
++      const { commands, controller, run } = fake({ start: () => launch.promise });
++      const result = run();
++      controller.abort();
++      await expect(result).rejects.toThrow();
++      expect(request).not.toHaveBeenCalled();
++      launch.resolve();
++      await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
++      if (free) await vi.waitFor(() => expect(commands.remove).toHaveBeenCalledWith(id));
++      else expect(commands.inspect).not.toHaveBeenCalled();
++    }
++  });
++
++  it("asks to forget a helper whose launch failed", async () => {
++    const { commands, run } = fake({ start: () => Promise.reject(new Error("refused")) });
++    await expect(run()).rejects.toThrow();
++    expect(commands.releaseIfAbsent).toHaveBeenCalledExactlyOnceWith(id);
++  });
++
++  it("calls a launch absent only when a live list lacks the thread", () => {
++    expect(absentFromLiveList(true, [], id)).toBe(true);
++    expect(absentFromLiveList(true, [{ id }], id)).toBe(false);
++    expect(absentFromLiveList(false, [], id)).toBe(false);
++    expect(absentFromLiveList(true, undefined, id)).toBe(false);
++  });
++});
++
++describe("only our own run is stopped or answered", () => {
++  const runs = (...list: [string, MessageId, string][]) =>
++    list.map(([runId, userMessageId, status]) => ({
++      id: runId,
++      userMessageId,
++      status,
++    })) as unknown as OrchestrationV2ThreadProjection["runs"];
++  const projection = (list: OrchestrationV2ThreadProjection["runs"]) => ({
++    runs: list,
++    turnItems: [],
++    runtimeRequests: [
++      { id: "request", kind: "command", status: "pending", responseCapability: { type: "live" } },
++    ] as unknown as OrchestrationV2ThreadProjection["runtimeRequests"],
++  });
++
++  it("names our run only while it is the active one", () => {
++    expect(helperActiveRun(runs(["ours", mine, "running"]), id)).toBe("ours");
++    expect(helperActiveRun(runs(["ours", mine, "completed"]), id)).toBeNull();
++    const theirs = runs(["ours", mine, "completed"], ["theirs", followUp, "running"]);
++    expect(helperActiveRun(theirs, id)).toBeNull();
++  });
++
++  it("offers approvals to decline only while our run is active", () => {
++    const ours = projection(runs(["ours", mine, "waiting"]));
++    expect(helperUpdate(ours, id, 0)?.pending).toHaveLength(1);
++    const theirs = projection(runs(["ours", mine, "completed"], ["theirs", followUp, "waiting"]));
++    expect(helperUpdate(theirs, id, 0)?.pending).toEqual([]);
 +  });
 +});
 +
@@ -6959,32 +7159,24 @@ index 0000000000..38bb01cfa9
 +});
 +
 +describe("tabs without Web Locks", () => {
-+  it("runs one task at a time", async () => {
++  it("never runs a task, so no turn starts and nothing is swept", async () => {
 +    vi.stubGlobal("navigator", {});
-+    const held = Promise.withResolvers<void>();
-+    const task = vi.fn(() => held.promise);
-+    const busy = vi.fn();
-+    const first = exclusive(task, busy);
-+    await exclusive(task, busy);
-+    expect(task).toHaveBeenCalledOnce();
-+    expect(busy).toHaveBeenCalledOnce();
-+    held.resolve();
-+    await first;
-+    await exclusive(task, busy);
-+    expect(task).toHaveBeenCalledTimes(2);
++    const task = vi.fn(async () => {});
++    await exclusive(task, vi.fn());
++    expect(task).not.toHaveBeenCalled();
 +  });
 +});
 diff --git a/apps/web/src/components/working/summaryEngine.ts b/apps/web/src/components/working/summaryEngine.ts
 new file mode 100644
-index 0000000000..80aa42d42c
+index 0000000000..244458b88c
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryEngine.ts
-@@ -0,0 +1,233 @@
+@@ -0,0 +1,255 @@
 +import * as Schema from "effect/Schema";
 +import type { ModelSelection, ProjectId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
 +import { helperMessageId, helperTitle, isSummaryHelper } from "./summaryHelper";
 +import { minute, parseSummary, redact, type evidence } from "./summaryLogic";
-+import type { HelperState } from "./summaryThread";
++import { type HelperState, provesKept } from "./summaryThread";
 +
 +export interface HelperUpdate {
 +  pending: readonly { id: RuntimeRequestId; kind: string; dismissible: boolean }[];
@@ -6995,6 +7187,8 @@ index 0000000000..80aa42d42c
 +  /** The helper's turn has a tool call or other work on it. */
 +  tool?: boolean;
 +  pauseUntil?: number;
++  /** The pause is a refused sign-in, not a usage limit. */
++  signIn?: boolean;
 +}
 +export interface HelperClient {
 +  start: (
@@ -7009,6 +7203,7 @@ index 0000000000..80aa42d42c
 +  scratch: () => Promise<ProjectId>;
 +  decline: (id: ThreadId, request: RuntimeRequestId) => Promise<void>;
 +  dismiss: (id: ThreadId, request: RuntimeRequestId) => Promise<void>;
++  /** Stops our own run only; does nothing when the thread's active run is someone else's. */
 +  interrupt: (id: ThreadId) => Promise<void>;
 +  /** IDs this client recorded as its helpers in this environment. */
 +  owned: () => readonly string[];
@@ -7017,10 +7212,13 @@ index 0000000000..80aa42d42c
 +  /** Make the thread an ordinary one and forget we own it. Never deletes. */
 +  adopt: (id: ThreadId) => Promise<void>;
 +  remove: (id: ThreadId) => Promise<void>;
++  /** Forget a helper whose launch failed, only if a live thread list proves it was never made. */
++  releaseIfAbsent: (id: ThreadId) => void;
 +}
 +
 +export class SummaryPaused extends Schema.TaggedError<SummaryPaused>()("SummaryPaused", {
 +  until: Schema.Number,
++  signIn: Schema.optional(Schema.Boolean),
 +}) {}
 +const isPaused = Schema.is(SummaryPaused);
 +
@@ -7056,14 +7254,18 @@ index 0000000000..80aa42d42c
 +}
 +
 +/**
-+ * The only path to a delete, because a delete also takes side chats and subagents. Anything not
-+ * proven keeps the thread. A message sent between the read and the delete can still be lost.
++ * The only delete path: delete a proven-untouched thread, release a proven-used one, else throw.
++ * T3 has no conditional delete, so a message sent between the read and the delete is lost.
++ * Await nothing between those two.
 + */
 +export async function disposeHelper(client: HelperClient, id: ThreadId, interrupt: boolean) {
-+  const state = await client.inspect(id).catch(() => null);
-+  if (!isDisposable(client.owned(), id, state)) return client.adopt(id);
++  // Stopping our own run is safe whatever else the thread holds, and keeps it out of the window.
 +  if (interrupt) await client.interrupt(id).catch(() => undefined);
-+  await client.remove(id);
++  const state = await client.inspect(id);
++  const owned = client.owned();
++  if (isDisposable(owned, id, state)) return client.remove(id);
++  if (state !== null && owned.includes(id) && provesKept(id, state)) return client.adopt(id);
++  throw new Error("Summary helper unreadable");
 +}
 +
 +export type SweepBackoff = Map<string, { failures: number; at: number }>;
@@ -7095,20 +7297,22 @@ index 0000000000..80aa42d42c
 +}
 +
 +let locked = false;
-+/** One task per tab, and per origin where the browser has Web Locks. */
++/**
++ * One task per tab and origin. Without Web Locks (an insecure page) nothing runs at all: another
++ * tab could start a second paid turn or sweep a live helper.
++ */
 +export async function exclusive(task: () => Promise<void>, busy: () => void) {
++  if (!navigator.locks) return;
 +  if (locked) {
 +    busy();
 +    return;
 +  }
 +  locked = true;
 +  try {
-+    if (navigator.locks)
-+      await navigator.locks.request("working-summary:v1", { ifAvailable: true }, async (lock) => {
-+        if (lock) await task();
-+        else busy();
-+      });
-+    else await task();
++    await navigator.locks.request("working-summary:v1", { ifAvailable: true }, async (lock) => {
++      if (lock) await task();
++      else busy();
++    });
 +  } finally {
 +    locked = false;
 +  }
@@ -7141,11 +7345,14 @@ index 0000000000..80aa42d42c
 +  const abort = () => cancel("cancelled");
 +  signal.addEventListener("abort", abort, { once: true });
 +  let closed = false;
-+  const discard = async (stop: boolean) => {
-+    if (stop) await client.interrupt(id).catch(() => undefined);
-+    // A failed delete keeps the ownership record for a later sweep, and never costs the result.
-+    await disposeHelper(client, id, false).catch(() => undefined);
-+  };
++  // A failed cleanup keeps the ownership record for a later sweep, and never costs the result.
++  const discard = (stop: boolean) => disposeHelper(client, id, stop).catch(() => undefined);
++  // The run has returned by now, so take the lock again; when it is held, the sweep has this one.
++  const discardLate = () =>
++    exclusive(
++      () => discard(true),
++      () => {},
++    ).catch(() => undefined);
 +  try {
 +    const started = client.start(id, project, selection, helperTitle, prompt);
 +    void started
@@ -7153,11 +7360,13 @@ index 0000000000..80aa42d42c
 +        async () => {
 +          launched = true;
 +          // A launch acknowledgement can arrive after an abort.
-+          if (closed) return discard(true);
++          if (closed) return discardLate();
 +          unsubscribe = client.watch(id, (update) => {
 +            if (closed || cancelled) return;
 +            if (update.pauseUntil) {
-+              result.reject(new SummaryPaused({ until: update.pauseUntil }));
++              result.reject(
++                new SummaryPaused({ until: update.pauseUntil, signIn: update.signIn === true }),
++              );
 +              return;
 +            }
 +            // Best effort: a tool that needs no approval has started by the time we see it.
@@ -7187,7 +7396,12 @@ index 0000000000..80aa42d42c
 +        },
 +        async (error: unknown) => {
 +          launched = true;
-+          if (closed) return discard(true);
++          try {
++            client.releaseIfAbsent(id);
++          } catch {
++            // Storage refused the write, so the record stays for the sweep.
++          }
++          if (closed) return discardLate();
 +          result.reject(
 +            isPaused(error)
 +              ? error
@@ -7236,10 +7450,10 @@ index 0000000000..dc85ea4567
 +}
 diff --git a/apps/web/src/components/working/summaryLogic.test.ts b/apps/web/src/components/working/summaryLogic.test.ts
 new file mode 100644
-index 0000000000..26e76f5771
+index 0000000000..4db21e4977
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryLogic.test.ts
-@@ -0,0 +1,386 @@
+@@ -0,0 +1,433 @@
 +import {
 +  EnvironmentId,
 +  ProjectId,
@@ -7304,6 +7518,7 @@ index 0000000000..26e76f5771
 +    })),
 +    adopt: vi.fn(async () => {}),
 +    remove: vi.fn(async () => {}),
++    releaseIfAbsent: vi.fn(),
 +  };
 +  const controller = new AbortController();
 +  return {
@@ -7626,12 +7841,58 @@ index 0000000000..26e76f5771
 +    expect(commands.remove).toHaveBeenCalledWith(id);
 +  });
 +});
++
++describe("redaction input", () => {
++  // Uncapped, this backtracks for seconds; a lost tail shows the cut happened first.
++  it("cuts a long string that makes the patterns backtrack", () => {
++    expect(redact("a-".repeat(20000) + " tail")).toBe("[redacted]");
++  });
++});
++
++describe("due projects", () => {
++  const completed = (projectId: string, runId: string) => ({
++    id: projectId,
++    projectId,
++    latestRun: { status: "completed", runId },
++  });
++  function due(...projects: string[]) {
++    const schedule = new SummarySchedule("finish", 0);
++    schedule.observe(
++      projects.map((name) => completed(name, "first")),
++      0,
++    );
++    schedule.observe(
++      projects.map((name) => completed(name, "second")),
++      0,
++    );
++    return schedule;
++  }
++
++  it("forgets a project that is no longer listed", () => {
++    const schedule = due("gone", "kept");
++    expect(schedule.pick(30000, [{ key: "kept" }], () => null)).toEqual({ key: "kept" });
++    expect(schedule.ready(30000)).toEqual(["kept"]);
++  });
++
++  it("stops retrying a refused project but waits out a short block", () => {
++    for (const kind of ["provider", "hour", "limited", "signin"] as const) {
++      const schedule = due("web");
++      expect(schedule.pick(30000, [{ key: "web" }], () => kind)).toBeUndefined();
++      expect(schedule.ready(30000)).toEqual([]);
++    }
++    for (const kind of ["offline", "cooldown"] as const) {
++      const schedule = due("web");
++      expect(schedule.pick(30000, [{ key: "web" }], () => kind)).toBeUndefined();
++      expect(schedule.ready(30000)).toEqual(["web"]);
++    }
++  });
++});
 diff --git a/apps/web/src/components/working/summaryLogic.ts b/apps/web/src/components/working/summaryLogic.ts
 new file mode 100644
-index 0000000000..abfa78acbd
+index 0000000000..29f633c445
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryLogic.ts
-@@ -0,0 +1,211 @@
+@@ -0,0 +1,250 @@
 +import { ModelSelection, type ServerProvider } from "@t3tools/contracts";
 +import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 +import * as Schema from "effect/Schema";
@@ -7646,17 +7907,24 @@ index 0000000000..abfa78acbd
 +export type Preference = typeof Preference.Type;
 +export const off: Preference = { selection: null, timing: "finish", consent: null };
 +
-+export function confirmed(prefs: Preference, selection: ModelSelection) {
-+  return Boolean(
-+    prefs.consent &&
-+    prefs.selection?.instanceId === selection.instanceId &&
-+    prefs.selection.model === selection.model &&
-+    JSON.stringify(prefs.selection.options) === JSON.stringify(selection.options),
++export function sameSelection(a: ModelSelection | null, b: ModelSelection) {
++  return (
++    a?.instanceId === b.instanceId &&
++    a.model === b.model &&
++    JSON.stringify(a.options) === JSON.stringify(b.options)
 +  );
 +}
 +
++export function confirmed(prefs: Preference, selection: ModelSelection) {
++  return Boolean(prefs.consent) && sameSelection(prefs.selection, selection);
++}
++
++/** Some patterns below backtrack badly, so longer input is cut before they run. */
++const REDACT_LIMIT = 5000;
++
 +export function redact(text: string) {
 +  return text
++    .slice(0, REDACT_LIMIT)
 +    .replace(
 +      /-----BEGIN [^-]*PRIVATE KEY-----[\s\S]*?(?:-----END [^-]*PRIVATE KEY-----|$)/gi,
 +      "[redacted]",
@@ -7684,6 +7952,7 @@ index 0000000000..abfa78acbd
 +/** Why a card has no fresh summary. `reason` is already safe to show; `until` ends a pause. */
 +export interface SummaryNote {
 +  kind:
++    | "signin"
 +    | "busy"
 +    | "pending"
 +    | "offline"
@@ -7748,6 +8017,8 @@ index 0000000000..abfa78acbd
 +export const Budget = Schema.Struct({
 +  attempts: Schema.Array(Schema.Struct({ project: Schema.String, at: Schema.Number })),
 +  pauseUntil: Schema.Number,
++  /** The pause is a refused sign-in rather than a usage limit. */
++  pauseSignIn: Schema.optional(Schema.Boolean),
 +});
 +export type Budget = typeof Budget.Type;
 +export const emptyBudget: Budget = { attempts: [], pauseUntil: 0 };
@@ -7792,7 +8063,10 @@ index 0000000000..abfa78acbd
 +): SummaryNote {
 +  const reset = Date.parse(exhaustedUsageWindow(provider, now, model)?.resetsAt ?? "") || 0;
 +  const until = Math.max(budget.pauseUntil, reset);
-+  return until > now ? { kind: "limited", until } : { kind: "limited" };
++  if (until <= now) return { kind: "limited" };
++  // A refused sign-in pauses too, unless the provider also reports a later usage reset.
++  const signIn = budget.pauseSignIn === true && budget.pauseUntil >= reset;
++  return { kind: signIn ? "signin" : "limited", until };
 +}
 +
 +interface Completion {
@@ -7800,6 +8074,13 @@ index 0000000000..abfa78acbd
 +  projectId: string;
 +  latestRun: { status: string; runId: string } | null;
 +}
++
++const lasting: ReadonlySet<SummaryNote["kind"]> = new Set([
++  "provider",
++  "hour",
++  "limited",
++  "signin",
++]);
 +
 +// One clock per connected environment and grant. Newly loaded history is a baseline too.
 +export class SummarySchedule {
@@ -7842,13 +8123,32 @@ index 0000000000..abfa78acbd
 +  take(project: string) {
 +    this.due.delete(project);
 +  }
++  /**
++   * The first due project that can run now. A project that is no longer listed, or is refused for
++   * a while, stops being due, so it is not looked at again on every tick.
++   */
++  pick<S extends { key: string }>(
++    now: number,
++    sources: readonly S[],
++    blocked: (source: S) => SummaryNote["kind"] | null,
++  ): S | undefined {
++    const listed = new Map(sources.map((source) => [source.key, source]));
++    let picked: S | undefined;
++    for (const project of this.ready(now)) {
++      const source = listed.get(project);
++      const kind = source ? blocked(source) : null;
++      if (!source || (kind && lasting.has(kind))) this.due.delete(project);
++      else if (!kind) picked ??= source;
++    }
++    return picked;
++  }
 +}
 diff --git a/apps/web/src/components/working/summaryMessages.ts b/apps/web/src/components/working/summaryMessages.ts
 new file mode 100644
-index 0000000000..866fe92855
+index 0000000000..fb653d88ed
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryMessages.ts
-@@ -0,0 +1,31 @@
+@@ -0,0 +1,43 @@
 +import { msg, type useMessages } from "gt-react";
 +import type { SummaryNote } from "./summaryLogic";
 +
@@ -7862,6 +8162,7 @@ index 0000000000..866fe92855
 +  hour: msg("This computer has reached 12 summaries in the past hour."),
 +  unchanged: msg("No changes since the last summary."),
 +  limited: msg("Paused (usage limit)"),
++  signin: msg("Paused (sign-in needed)"),
 +  timeout: msg("Timed out"),
 +  tool: msg("The model used a tool, so the run was stopped"),
 +  format: msg("The reply wasn't in the expected format"),
@@ -7871,10 +8172,21 @@ index 0000000000..866fe92855
 +};
 +
 +/** The one line shown under a card's summary header. */
-+export function noteText({ kind, reason, until }: SummaryNote, m: ReturnType<typeof useMessages>) {
-+  if (kind === "limited" && until) {
-+    const time = new Date(until).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-+    return m(msg`Paused until ${{ time }} (usage limit)`);
++export function noteText(
++  { kind, reason, until }: SummaryNote,
++  m: ReturnType<typeof useMessages>,
++  now: number,
++) {
++  if ((kind === "limited" || kind === "signin") && until) {
++    const end = new Date(until);
++    const clock = { hour: "numeric", minute: "2-digit" } as const;
++    const time =
++      end.toDateString() === new Date(now).toDateString()
++        ? end.toLocaleTimeString([], clock)
++        : end.toLocaleString([], { month: "short", day: "numeric", ...clock });
++    return kind === "signin"
++      ? m(msg`Paused until ${{ time }} (sign-in needed)`)
++      : m(msg`Paused until ${{ time }} (usage limit)`);
 +  }
 +  if (kind === "start" && reason) return m(msg`Couldn't start the summary: ${{ reason }}`);
 +  if (kind === "run" && reason) return m(msg`The summary run failed: ${{ reason }}`);
@@ -7882,10 +8194,10 @@ index 0000000000..866fe92855
 +}
 diff --git a/apps/web/src/components/working/summaryRequest.test.ts b/apps/web/src/components/working/summaryRequest.test.ts
 new file mode 100644
-index 0000000000..718c343db8
+index 0000000000..d0083c33ca
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryRequest.test.ts
-@@ -0,0 +1,264 @@
+@@ -0,0 +1,306 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { mSource } from "gt-react";
 +import { afterEach, describe, expect, it, vi } from "vite-plus/test";
@@ -7904,7 +8216,9 @@ index 0000000000..718c343db8
 +  readOwned,
 +  readPreference,
 +  savePreference,
++  writeBudget,
 +} from "./summaryStorage";
++import { refusal } from "./summaryThread";
 +
 +const dev = EnvironmentId.make("dev");
 +const selection = {
@@ -7979,6 +8293,7 @@ index 0000000000..718c343db8
 +    }),
 +    adopt: vi.fn(async () => {}),
 +    remove: vi.fn(async () => {}),
++    releaseIfAbsent: vi.fn(),
 +    ...overrides,
 +  };
 +  const controller = new AbortController();
@@ -8049,7 +8364,7 @@ index 0000000000..718c343db8
 +});
 +
 +describe("why there is no summary", () => {
-+  const text = (note: SummaryNote | undefined) => (note ? noteText(note, mSource) : "");
++  const text = (note: SummaryNote | undefined) => (note ? noteText(note, mSource, 0) : "");
 +  const warnings = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 +  async function failed(update: HelperUpdate) {
 +    warnings();
@@ -8080,6 +8395,45 @@ index 0000000000..718c343db8
 +    const paused = pausedUntil({ ...emptyBudget, pauseUntil: until }, undefined, "model", 0);
 +    expect(text(paused)).toBe(`Paused until ${time} (usage limit)`);
 +    expect(text(pausedUntil(emptyBudget, undefined, "model", 0))).toBe("Paused (usage limit)");
++  });
++
++  it("dates a pause that ends another day and names a refused sign-in", () => {
++    const now = new Date(2026, 11, 21, 23, 0).getTime();
++    const until = now + 2 * 3600000;
++    const date = new Date(until).toLocaleString([], {
++      month: "short",
++      day: "numeric",
++      hour: "numeric",
++      minute: "2-digit",
++    });
++    expect(noteText({ kind: "limited", until }, mSource, now)).toBe(
++      `Paused until ${date} (usage limit)`,
++    );
++    const budget = { ...emptyBudget, pauseUntil: until, pauseSignIn: true };
++    expect(noteText(pausedUntil(budget, undefined, "model", now), mSource, now)).toBe(
++      `Paused until ${date} (sign-in needed)`,
++    );
++  });
++
++  it("tells a refused sign-in from a usage limit", () => {
++    expect(refusal("429 Too Many Requests")).toBe("limit");
++    expect(refusal("usage_limit reached")).toBe("limit");
++    for (const text of ["401 Unauthorized", "status 403", "authentication failed"])
++      expect(refusal(text)).toBe("signin");
++    expect(refusal("Project not found")).toBeNull();
++  });
++
++  it("drops a pause when another model is chosen, keeping the hour's attempts", () => {
++    const mac = machine();
++    savePreference(mac, consented);
++    const attempts = [{ project: "web", at: 1 }];
++    writeBudget(mac, { attempts, pauseUntil: 5000 });
++    savePreference(mac, { ...consented, timing: "5" });
++    savePreference(mac, { ...consented, consent: null });
++    savePreference(mac, { ...consented, consent: "again" });
++    expect(readBudget(mac).pauseUntil).toBe(5000);
++    savePreference(mac, { ...consented, selection: { ...selection, model: "other" } });
++    expect(readBudget(mac)).toEqual({ attempts, pauseUntil: 0 });
 +  });
 +
 +  it("gives the launch error without the prompt, on screen or in the log", async () => {
@@ -8152,10 +8506,10 @@ index 0000000000..718c343db8
 +});
 diff --git a/apps/web/src/components/working/summaryRequest.ts b/apps/web/src/components/working/summaryRequest.ts
 new file mode 100644
-index 0000000000..1de58729a7
+index 0000000000..189962f410
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryRequest.ts
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,151 @@
 +import { sha256 } from "@noble/hashes/sha2";
 +import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
 +import * as Schema from "effect/Schema";
@@ -8253,8 +8607,9 @@ index 0000000000..1de58729a7
 +    return undefined;
 +  } catch (error) {
 +    if (isPaused(error)) {
-+      writeBudget(id, { ...readBudget(id), pauseUntil: error.until });
-+      return { kind: "limited", until: error.until };
++      const signIn = error.signIn === true;
++      writeBudget(id, { ...readBudget(id), pauseUntil: error.until, pauseSignIn: signIn });
++      return { kind: signIn ? "signin" : "limited", until: error.until };
 +    }
 +    // Turning summaries off or leaving Working is not a failure to report.
 +    if (signal.aborted) return undefined;
@@ -8308,10 +8663,10 @@ index 0000000000..1de58729a7
 +}
 diff --git a/apps/web/src/components/working/summaryStorage.ts b/apps/web/src/components/working/summaryStorage.ts
 new file mode 100644
-index 0000000000..e00932303a
+index 0000000000..232e08b623
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryStorage.ts
-@@ -0,0 +1,64 @@
+@@ -0,0 +1,76 @@
 +import type { EnvironmentId } from "@t3tools/contracts";
 +import * as Schema from "effect/Schema";
 +import {
@@ -8322,7 +8677,7 @@ index 0000000000..e00932303a
 +  useLocalStorage,
 +  writeLocalStorageValue,
 +} from "../../hooks/useLocalStorage";
-+import { Budget, emptyBudget, off, Preference, Summary } from "./summaryLogic";
++import { Budget, emptyBudget, off, Preference, sameSelection, Summary } from "./summaryLogic";
 +
 +const Cache = Schema.Array(
 +  Schema.Struct({
@@ -8353,6 +8708,9 @@ index 0000000000..e00932303a
 +export const dropLegacyResults = (id: EnvironmentId) =>
 +  removeLocalStorageItem(legacy(id) + ":results");
 +export function savePreference(id: EnvironmentId, prefs: Preference) {
++  const before = readPreference(id).selection;
++  // A pause belongs to the selection that was refused. Attempts stay, so the hourly cap holds.
++  if (before && prefs.selection && !sameSelection(before, prefs.selection)) clearPause(id);
 +  writeLocalStorageValue(key(id), prefs, off, Preference);
 +  if (!prefs.consent || !prefs.selection)
 +    writeLocalStorageValue(key(id) + ":results", [], [], Cache);
@@ -8370,6 +8728,15 @@ index 0000000000..e00932303a
 +  getLocalStorageItem(key(id) + ":budget", Budget) ?? emptyBudget;
 +export const writeBudget = (id: EnvironmentId, budget: Budget) =>
 +  setLocalStorageItem(key(id) + ":budget", budget, Budget);
++function clearPause(id: EnvironmentId) {
++  try {
++    const budget = readBudget(id);
++    writeBudget(id, { attempts: budget.attempts, pauseUntil: 0 });
++  } catch (error) {
++    // The pause only expires later; saving the choice matters more.
++    console.error("[working-summaries] Could not clear the pause.", error);
++  }
++}
 +// Ownership names threads on the environment that holds them. The key stays, so helpers left by
 +// the previous version are still swept.
 +export const readOwned = (id: EnvironmentId) =>
@@ -8378,10 +8745,10 @@ index 0000000000..e00932303a
 +  setLocalStorageItem(legacy(id) + ":helpers", ids, Owned);
 diff --git a/apps/web/src/components/working/summaryThread.test.ts b/apps/web/src/components/working/summaryThread.test.ts
 new file mode 100644
-index 0000000000..fa1eef1f69
+index 0000000000..9cc1349a3b
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryThread.test.ts
-@@ -0,0 +1,150 @@
+@@ -0,0 +1,151 @@
 +import {
 +  MessageId,
 +  OrchestrationV2TurnItemJson,
@@ -8481,6 +8848,7 @@ index 0000000000..fa1eef1f69
 +      }),
 +      adopt: vi.fn(async () => {}),
 +      remove: vi.fn(async () => {}),
++      releaseIfAbsent: vi.fn(),
 +    };
 +    const result = runSummary(
 +      client,
@@ -8534,14 +8902,14 @@ index 0000000000..fa1eef1f69
 +});
 diff --git a/apps/web/src/components/working/summaryThread.ts b/apps/web/src/components/working/summaryThread.ts
 new file mode 100644
-index 0000000000..76b855fd01
+index 0000000000..c8c02647d5
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryThread.ts
-@@ -0,0 +1,132 @@
+@@ -0,0 +1,174 @@
 +import { turnItemIsWorkspacePreparation } from "@t3tools/client-runtime/state/turn-item-presentation";
-+import type { OrchestrationV2ThreadProjection, ThreadId } from "@t3tools/contracts";
++import type { OrchestrationV2ThreadProjection, RunId, ThreadId } from "@t3tools/contracts";
 +import { type HelperUpdate, shortReason } from "./summaryEngine";
-+import { helperMessageId } from "./summaryHelper";
++import { helperMessageId, isSummaryHelper } from "./summaryHelper";
 +import { minute } from "./summaryLogic";
 +import { finalRunText } from "./workingOverview.logic";
 +
@@ -8588,8 +8956,34 @@ index 0000000000..76b855fd01
 +  return plan?.type === "proposed_plan" ? plan.markdown : finalRunText(items, runId);
 +}
 +
-+export const limited =
-+  /\b(?:429|401|403)\b|rate[_ -]?limit|usage[_ -]?limit|quota|unauthenticated|authentication failed/i;
++const refusedSignIn = /\b(?:401|403)\b|unauthenticated|authentication failed/i;
++const rateLimited = /\b429\b|rate[_ -]?limit|usage[_ -]?limit|quota/i;
++
++/** Which refusal is worth pausing for, if this one is. */
++export function refusal(text: string): "limit" | "signin" | null {
++  if (rateLimited.test(text)) return "limit";
++  return refusedSignIn.test(text) ? "signin" : null;
++}
++
++const activeStatuses = new Set(["preparing", "starting", "running", "waiting"]);
++
++/** The active run, only when it is the one we started. Nothing else may be stopped or answered. */
++export function helperActiveRun(
++  runs: OrchestrationV2ThreadProjection["runs"],
++  id: ThreadId,
++): RunId | null {
++  const active = runs.findLast((run) => activeStatuses.has(run.status));
++  return active?.userMessageId === helperMessageId(id) ? active.id : null;
++}
++
++/** A launch that failed leaves no thread; only a live list can say so. */
++export function absentFromLiveList(
++  live: boolean,
++  threads: readonly { id: ThreadId }[] | undefined,
++  id: ThreadId,
++) {
++  return live && threads !== undefined && !threads.some((thread) => thread.id === id);
++}
 +
 +/** What the helper's projection says now; null until our turn is in it. */
 +export function helperUpdate(
@@ -8600,21 +8994,24 @@ index 0000000000..76b855fd01
 +  const run = projection.runs.find((item) => item.userMessageId === helperMessageId(id));
 +  if (!run) return null;
 +  const error = projection.turnItems.findLast((item) => item.type === "error");
-+  if (
-+    error?.type === "error" &&
-+    (error.failure.class === "usage_limit" ||
-+      limited.test(error.failure.message + " " + error.failure.code))
-+  )
++  const refused =
++    error?.type !== "error"
++      ? null
++      : error.failure.class === "usage_limit"
++        ? "limit"
++        : refusal(error.failure.message + " " + error.failure.code);
++  if (error?.type === "error" && refused)
 +    return {
 +      pending: [],
 +      pauseUntil: Math.max(
 +        now + 5 * minute,
 +        Date.parse(error.failure.resetAt ?? "") || now + 60 * minute,
 +      ),
++      ...(refused === "signin" ? { signIn: true } : {}),
 +    };
 +  const failed = ["failed", "interrupted", "cancelled", "rolled_back"].includes(run.status);
 +  return {
-+    pending: projection.runtimeRequests
++    pending: (helperActiveRun(projection.runs, id) === run.id ? projection.runtimeRequests : [])
 +      .filter((item) => item.status === "pending")
 +      .map((item) => ({
 +        id: item.id,
@@ -8636,9 +9033,22 @@ index 0000000000..76b855fd01
 +  dependents: number;
 +}
 +
++/** True when a read shows use beyond our one turn: the thread is someone's now. */
++export function provesKept(id: ThreadId, state: HelperState) {
++  const mine = helperMessageId(id);
++  return (
++    !isSummaryHelper({ id, title: state.title }) ||
++    state.userMessageIds.some((message) => message !== mine) ||
++    state.runMessageIds.length > 1 ||
++    state.runMessageIds.some((message) => message !== mine) ||
++    state.dependents > 0
++  );
++}
++
 +/**
 + * What a delete would destroy, from unfiltered reads. `records` must be the full record slices;
-+ * `newest` may be the server's newest-rows snapshot. Null means the thread cannot be read in full.
++ * `newest` may be the server's newest-rows snapshot. Null means the thread cannot be read in full
++ * and nothing read so far shows anyone else using it.
 + */
 +export function readHelperState(
 +  id: ThreadId,
@@ -8650,17 +9060,12 @@ index 0000000000..76b855fd01
 +  threads: readonly { lineage: { parentThreadId: ThreadId | null } }[],
 +): HelperState | null {
 +  const mine = helperMessageId(id);
-+  // Our message opens the thread, so a window that still holds it holds everything after it.
-+  if (
-+    records.thread.id !== id ||
-+    !newest.turnItems.some((item) => item.type === "user_message" && item.messageId === mine)
-+  )
-+    return null;
++  if (records.thread.id !== id) return null;
 +  const users = new Set([
 +    ...newest.messages.filter((message) => message.role === "user").map((message) => message.id),
 +    ...newest.turnItems.flatMap((item) => (item.type === "user_message" ? [item.messageId] : [])),
 +  ]);
-+  return {
++  const state = {
 +    title: records.thread.title,
 +    userMessageIds: [...users],
 +    runMessageIds: records.runs.map((run) => run.userMessageId),
@@ -8669,6 +9074,11 @@ index 0000000000..76b855fd01
 +      records.contextTransfers.filter((transfer) => transfer.sourceThreadId === id).length +
 +      threads.filter((thread) => thread.lineage.parentThreadId === id).length,
 +  };
++  // Our message opens the thread, so a window that still holds it holds everything after it.
++  const whole = newest.turnItems.some(
++    (item) => item.type === "user_message" && item.messageId === mine,
++  );
++  return whole || provesKept(id, state) ? state : null;
 +}
 diff --git a/apps/web/src/components/working/workingOutcomes.ts b/apps/web/src/components/working/workingOutcomes.ts
 new file mode 100644
@@ -8781,10 +9191,10 @@ index 0000000000..dc2eadcd3d
 +}
 diff --git a/apps/web/src/components/working/workingOverview.logic.test.ts b/apps/web/src/components/working/workingOverview.logic.test.ts
 new file mode 100644
-index 0000000000..4acb44c7da
+index 0000000000..04e57c54fc
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.test.ts
-@@ -0,0 +1,2326 @@
+@@ -0,0 +1,2418 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import { mSource } from "gt-react";
@@ -8821,6 +9231,12 @@ index 0000000000..4acb44c7da
 +  groupWorkingOverviewThreads,
 +  inboxEntryRank,
 +  isDrawerTriaged,
++  keepTriagedDrawer,
++  withTriageClaim,
++  retainedLauncherProject,
++  trackStartingDeadlines,
++  expiredStarting,
++  nextStartingDeadline,
 +  isRecordedTriageConfirmed,
 +  recordDrawerTriage,
 +  latestActivityLine,
@@ -8834,6 +9250,7 @@ index 0000000000..4acb44c7da
 +  retainFailureOnOpen,
 +  userActionDetail,
 +  SEEN_COMPLETION_STATUS,
++  WORKING_STARTING_TIMEOUT_MS,
 +  type WorkingRetainedFailure,
 +} from "./workingOverview.logic";
 +
@@ -11111,12 +11528,97 @@ index 0000000000..4acb44c7da
 +    expect(isWorkingDrawerListed(hidden, nested, key)).toBe(false);
 +  });
 +});
++
++describe("side chat without auto-advance", () => {
++  it("stays open once triaged, and is not triaged again", () => {
++    const kept = keepTriagedDrawer({
++      openedAsDecision: true,
++      startedInInbox: true,
++      triageRecorded: "settle" as const,
++      queueOrder: ["a"],
++    });
++    expect(kept).toEqual({ openedAsDecision: false, startedInInbox: false, queueOrder: ["a"] });
++    expect(
++      isDrawerTriaged({
++        ...kept,
++        anchorKey: "a",
++        decisionKeys: new Set(),
++        inInbox: false,
++        listed: true,
++        actionPending: false,
++        queuedOffline: false,
++        environmentLive: true,
++      }),
++    ).toBe(false);
++  });
++});
++
++describe("one triage action per thread", () => {
++  it("ignores a repeat while one is in flight and releases the claim on failure", async () => {
++    const inFlight = new Set<string>();
++    const held = Promise.withResolvers<void>();
++    let runs = 0;
++    const run = () => {
++      runs++;
++      return held.promise;
++    };
++    const first = withTriageClaim(inFlight, "thread", run);
++    await withTriageClaim(inFlight, "thread", run);
++    expect(runs).toBe(1);
++    held.reject(new Error("offline"));
++    await expect(first).rejects.toThrow("offline");
++    expect(inFlight.size).toBe(0);
++  });
++});
++
++describe("launcher prompt", () => {
++  it("keeps its project with a prompt, and drops both otherwise", () => {
++    expect(retainedLauncherProject("fix it", "env:web")).toBe("env:web");
++    expect(retainedLauncherProject("  ", "env:web")).toBeNull();
++    expect(retainedLauncherProject("fix it", null)).toBeNull();
++  });
++});
++
++describe("starting machines", () => {
++  it("times each one out from when it started", () => {
++    const first = trackStartingDeadlines(new Map(), ["a"], 0);
++    const both = trackStartingDeadlines(first, ["a", "b"], 10000);
++    expect(nextStartingDeadline(both, new Set())).toBe(WORKING_STARTING_TIMEOUT_MS);
++    const timedOut = expiredStarting(both, WORKING_STARTING_TIMEOUT_MS);
++    expect([...timedOut]).toEqual(["a"]);
++    expect(nextStartingDeadline(both, timedOut)).toBe(10000 + WORKING_STARTING_TIMEOUT_MS);
++    expect(nextStartingDeadline(both, new Set(["a", "b"]))).toBeNull();
++    // One that stopped starting waits afresh next time.
++    const restarted = trackStartingDeadlines(
++      trackStartingDeadlines(both, ["b"], 20000),
++      ["a", "b"],
++      30000,
++    );
++    expect(restarted.get("a")).toBe(30000 + WORKING_STARTING_TIMEOUT_MS);
++    expect(restarted.get("b")).toBe(10000 + WORKING_STARTING_TIMEOUT_MS);
++  });
++});
++
++describe("the needs-you badge", () => {
++  it("opens a counted decision that the Running view hides", () => {
++    const sections = groupWorkingOverviewThreads({
++      threads: [thread("asks", { hasPendingApprovals: true })],
++      delegatedUnderParent: new Set(),
++      disconnectedEnvironmentIds: new Set(),
++      lastVisitedAt: () => undefined,
++      nowMs: Date.parse("2026-03-09T10:00:00.000Z"),
++    });
++    const running = filterWorkingOverviewByFocus(sections, "running");
++    expect(findNextAttentionEntry(running, null)).toBeNull();
++    expect(findNextAttentionEntry(sections, null)?.thread.id).toBe("asks");
++  });
++});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..9548a1a08a
+index 0000000000..3683267175
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,2074 @@
+@@ -0,0 +1,2132 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -12548,6 +13050,64 @@ index 0000000000..9548a1a08a
 +): D | null {
 +  if (current === null || instanceId === null || current.instanceId !== instanceId) return current;
 +  return { ...current, startedInInbox: true, ...(autoAdvance ? { triageRecorded: action } : {}) };
++}
++
++/**
++ * A triaged side chat that stays open because auto-advance is off. Nothing it was opened for is
++ * left to watch, so it must not count as triaged again.
++ */
++export function keepTriagedDrawer<
++  D extends {
++    readonly openedAsDecision?: boolean;
++    readonly startedInInbox: boolean;
++    readonly triageRecorded?: WorkingRecordedTriage;
++  },
++>({ triageRecorded: _, ...drawer }: D) {
++  return { ...drawer, openedAsDecision: false, startedInInbox: false };
++}
++
++/** One triage action per thread at a time. The claim is released however `run` ends. */
++export async function withTriageClaim(
++  inFlight: Set<string>,
++  key: string,
++  run: () => Promise<void>,
++): Promise<void> {
++  if (inFlight.has(key)) return;
++  inFlight.add(key);
++  try {
++    await run();
++  } finally {
++    inFlight.delete(key);
++  }
++}
++
++/** A prompt kept in the closed launcher keeps its project; with none, both start clean. */
++export function retainedLauncherProject(prompt: string, projectKey: string | null): string | null {
++  return prompt.trim().length > 0 ? projectKey : null;
++}
++
++/** Each starting machine's own deadline. One that stopped starting loses it. */
++export function trackStartingDeadlines(
++  previous: ReadonlyMap<string, number>,
++  startingIds: ReadonlyArray<string>,
++  now: number,
++): Map<string, number> {
++  return new Map(
++    startingIds.map((id) => [id, previous.get(id) ?? now + WORKING_STARTING_TIMEOUT_MS]),
++  );
++}
++
++export function expiredStarting(deadlines: ReadonlyMap<string, number>, now: number): Set<string> {
++  return new Set([...deadlines].flatMap(([id, deadline]) => (deadline <= now ? [id] : [])));
++}
++
++/** The earliest deadline still to fire, or null when every starting machine has timed out. */
++export function nextStartingDeadline(
++  deadlines: ReadonlyMap<string, number>,
++  timedOut: ReadonlySet<string>,
++): number | null {
++  const waiting = [...deadlines].flatMap(([id, deadline]) => (timedOut.has(id) ? [] : [deadline]));
++  return waiting.length ? Math.min(...waiting) : null;
 +}
 +
 +/**
