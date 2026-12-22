@@ -39,8 +39,11 @@ jobs:
             echo "::error::Not a T3 Code version: $T3_VERSION"
             exit 1
           fi
-          git clone --depth 1 --branch "v$T3_VERSION" https://github.com/pingdotgg/t3code.git t3code
-          t3_sha="$(git -C t3code rev-parse HEAD)"
+          # Name the tag ref in full: `clone --branch` would also accept a branch of that name.
+          git init -q t3code
+          git -C t3code fetch --depth 1 https://github.com/pingdotgg/t3code.git "refs/tags/v$T3_VERSION:refs/tags/v$T3_VERSION"
+          git -C t3code checkout -q --detach "refs/tags/v$T3_VERSION^{commit}"
+          t3_sha="$(git -C t3code rev-parse "refs/tags/v$T3_VERSION^{commit}")"
           if [[ -n "$EXPECTED_T3_SHA" && "$EXPECTED_T3_SHA" != "$t3_sha" ]]; then
             echo "::error::v$T3_VERSION is at $t3_sha, not the expected $EXPECTED_T3_SHA"
             exit 1
@@ -81,6 +84,8 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           overwrite: true
+          # Only hands the zip to the publish job.
+          retention-days: 1
 
   # Holds the write token. Never check out or run upstream code here.
   publish:
