@@ -1526,10 +1526,10 @@ index 0000000000..6bcd8812f8
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..b892950597
+index 0000000000..fa088b8574
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1666 @@
+@@ -0,0 +1,1667 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -3069,6 +3069,7 @@ index 0000000000..b892950597
 +              status={activeDrawerStatus}
 +              nextAttentionCount={remainingAttentionCount}
 +              hasNextAttention={nextAttentionEntry !== null}
++              autoAdvanceOnTriage={prefs.autoAdvanceOnTriage}
 +              onSelectThread={openThread}
 +              onNextAttention={handleNextAttention}
 +              onSettleToggle={handleSettleToggle}
@@ -3780,10 +3781,10 @@ index 0000000000..17f6d0df39
 +}
 diff --git a/apps/web/src/components/working/WorkingSummaries.tsx b/apps/web/src/components/working/WorkingSummaries.tsx
 new file mode 100644
-index 0000000000..ef3798231d
+index 0000000000..e6eebd096a
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingSummaries.tsx
-@@ -0,0 +1,398 @@
+@@ -0,0 +1,390 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import {
@@ -3808,17 +3809,18 @@ index 0000000000..ef3798231d
 +import { localEnvironmentIdAtom } from "../../state/primaryEnvironment";
 +import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 +import { readEnvironmentScope } from "../../state/session";
-+import { environmentThreadShells, threadEnvironment } from "../../state/threads";
++import { environmentThreadShells } from "../../state/threads";
 +import { Button } from "../ui/button";
 +import {
 +  helperHome,
 +  type SummaryGroup,
++  summaryItemThread,
 +  summaryKeys,
 +  summarySources,
 +  summaryThreads,
 +} from "./summaryCard";
 +import { useSummaryClient } from "./summaryClient";
-+import { exclusive, shortReason, sweepHelpers } from "./summaryEngine";
++import { exclusive, shortReason, sweepDue, sweepHelpers } from "./summaryEngine";
 +import {
 +  budgetBlock,
 +  pausedUntil,
@@ -3880,12 +3882,10 @@ index 0000000000..ef3798231d
 +    return { kind: "offline" };
 +  const prefs = readPreference(id);
 +  const selection = prefs.selection;
-+  if (
-+    !selection ||
-+    prefs.consent !== grant ||
-+    !env.serverConfig ||
-+    !resolveProjectProviderInstanceEnabled(env.serverConfig.settings, home, selection.instanceId)
-+  )
++  if (!selection || prefs.consent !== grant) return { kind: "provider" };
++  // Not loaded yet is no reason to drop a due project.
++  if (!env.serverConfig) return { kind: "checking" };
++  if (!resolveProjectProviderInstanceEnabled(env.serverConfig.settings, home, selection.instanceId))
 +    return { kind: "provider" };
 +  const provider = readEnvironmentProviders(id)?.find(
 +    (item) => item.instanceId === selection.instanceId,
@@ -3919,7 +3919,6 @@ index 0000000000..ef3798231d
 +    const controller = new AbortController();
 +    const { signal } = controller;
 +    const schedule = new SummarySchedule(current.timing, Date.now());
-+    let swept = false;
 +    let running = false;
 +    const keys = new Set<string>();
 +    const sources = () => summarySources(latest().getCards(), latest().groups);
@@ -3945,7 +3944,11 @@ index 0000000000..ef3798231d
 +          ? schedule.pick(
 +              now,
 +              listed,
-+              (item) => blocked(id, item.key, helperHome(id, item), consent ?? "")?.kind ?? null,
++              (item) => blocked(id, item.key, helperHome(id, item), consent ?? ""),
++              (item, note) => {
++                keys.add(item.key);
++                notify(item.key, note);
++              },
 +            )
 +          : undefined;
 +      const card = manual ?? source?.key;
@@ -3957,19 +3960,13 @@ index 0000000000..ef3798231d
 +        busy();
 +        return;
 +      }
-+      if (swept && !card) return;
++      if (!card && !sweepDue(commands)) return;
 +      running = true;
 +      try {
 +        await exclusive(async () => {
 +          if (signal.aborted) return;
-+          if (!swept) {
-+            const snapshot = appAtomRegistry.get(threadEnvironment.snapshotAtom(id));
-+            if (snapshot) {
-+              swept = true;
-+              // Once per mount, and a failure never holds back the summary below.
-+              await sweepHelpers(commands, snapshot.threads).catch(() => undefined);
-+            }
-+          }
++          // A failure never holds back the summary below.
++          await sweepHelpers(commands).catch(() => undefined);
 +          if (!source || !selection || !consent || signal.aborted) return;
 +          const note = await generateSummary({
 +            commands,
@@ -4024,11 +4021,9 @@ index 0000000000..ef3798231d
 +    refresh = tick;
 +    tick();
 +    const timer = setInterval(() => {
-+      if (swept && (!consent || timing === "manual")) {
-+        clearInterval(timer);
-+        return;
-+      }
-+      tick();
++      // Without consent nothing new starts, so the last leftover ends the work.
++      if (!consent && !commands.owned().length) clearInterval(timer);
++      else tick();
 +    }, 2000);
 +    return () => {
 +      clearInterval(timer);
@@ -4048,7 +4043,7 @@ index 0000000000..ef3798231d
 +function Leftovers({ id, sweep }: { id: EnvironmentId; sweep: boolean }) {
 +  const commands = useSummaryClient(id);
 +  const latest = useStableCallback(() => commands);
-+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- wait for this connection's thread list, then sweep once
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- retry this connection's leftovers as their backoff expires, until none remain
 +  useEffect(() => {
 +    try {
 +      dropLegacyResults(id);
@@ -4057,15 +4052,13 @@ index 0000000000..ef3798231d
 +      return;
 +    }
 +    const timer = setInterval(() => {
-+      const snapshot = appAtomRegistry.get(threadEnvironment.snapshotAtom(id));
-+      if (!snapshot) return;
-+      void exclusive(
-+        async () => {
-+          clearInterval(timer);
-+          await sweepHelpers(latest(), snapshot.threads);
-+        },
-+        () => {},
-+      ).catch(() => undefined);
++      const commands = latest();
++      if (!commands.owned().length) clearInterval(timer);
++      else if (sweepDue(commands))
++        void exclusive(
++          () => sweepHelpers(commands),
++          () => {},
++        ).catch(() => undefined);
 +    }, 2000);
 +    return () => clearInterval(timer);
 +  }, [id, sweep, latest]);
@@ -4160,7 +4153,7 @@ index 0000000000..ef3798231d
 +        !(note && failures.has(note.kind)) &&
 +        sections.map(([section, label]) => {
 +          const items = result.summary[section].flatMap((item) => {
-+            const thread = threads.find((source) => source.id === item.ref);
++            const thread = summaryItemThread(threads, result.sources, item.ref);
 +            return thread ? [{ thread, text: item.text }] : [];
 +          });
 +          return items.length ? (
@@ -4490,10 +4483,10 @@ index 0000000000..0fd65fe9c4
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawer.tsx b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 new file mode 100644
-index 0000000000..2d7ab5a54a
+index 0000000000..62a361f09e
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawer.tsx
-@@ -0,0 +1,588 @@
+@@ -0,0 +1,590 @@
 +import {
 +  scopedThreadKey,
 +  scopeProjectRef,
@@ -4587,6 +4580,7 @@ index 0000000000..2d7ab5a54a
 +  status,
 +  nextAttentionCount,
 +  hasNextAttention,
++  autoAdvanceOnTriage,
 +  onSelectThread,
 +  onNextAttention,
 +  onSettleToggle,
@@ -4600,6 +4594,7 @@ index 0000000000..2d7ab5a54a
 +  readonly status: WorkingOverviewStatus | null;
 +  readonly nextAttentionCount: number;
 +  readonly hasNextAttention: boolean;
++  readonly autoAdvanceOnTriage: boolean;
 +  readonly onSelectThread: (threadRef: ScopedThreadRef) => void;
 +  readonly onNextAttention: () => void;
 +  readonly onSettleToggle: (thread: SidebarThreadSummary) => void;
@@ -4971,7 +4966,7 @@ index 0000000000..2d7ab5a54a
 +                label={
 +                  isSettled
 +                    ? gt`Reopen thread`
-+                    : hasNextAttention
++                    : hasNextAttention && autoAdvanceOnTriage
 +                      ? gt`Settle and open next`
 +                      : gt`Settle thread`
 +                }
@@ -6348,14 +6343,20 @@ index 0000000000..2a7f4483ac
 +}
 diff --git a/apps/web/src/components/working/summaryCard.test.ts b/apps/web/src/components/working/summaryCard.test.ts
 new file mode 100644
-index 0000000000..41746b83c7
+index 0000000000..6cc64ad902
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryCard.test.ts
-@@ -0,0 +1,98 @@
+@@ -0,0 +1,115 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +import { makeThreadFixture } from "../../test-fixtures";
-+import { helperHome, summaryEvidence, summaryKeys, type SummarySource } from "./summaryCard";
++import {
++  helperHome,
++  summaryEvidence,
++  summaryItemThread,
++  summaryKeys,
++  type SummarySource,
++} from "./summaryCard";
 +
 +const mac = EnvironmentId.make("mac");
 +const dev = EnvironmentId.make("dev");
@@ -6415,6 +6416,17 @@ index 0000000000..41746b83c7
 +    expect([...input.refs]).toEqual(included);
 +  });
 +
++  it("opens the copy of a handed-off thread that was summarized", async () => {
++    const copies = [thread("a", mac, 1), thread("a", dev, 2)];
++    const { sources } = await summaryEvidence(copies, async () => "done", signal);
++    expect(sources).toEqual([{ environmentId: dev, threadId: "a" }]);
++    expect(summaryItemThread(copies, sources, "a")).toBe(copies[1]);
++    // The summarized copy left the card: another machine's copy is not a stand-in.
++    expect(summaryItemThread([copies[0]!], sources, "a")).toBeUndefined();
++    // A result cached before copies were recorded.
++    expect(summaryItemThread(copies, undefined, "a")).toBe(copies[0]);
++  });
++
 +  it("has nothing for threads that never ran", async () => {
 +    const idle = { ...thread("a"), latestRun: null };
 +    expect((await summaryEvidence([idle], async () => "", signal)).nothing).toBe(true);
@@ -6452,11 +6464,16 @@ index 0000000000..41746b83c7
 +});
 diff --git a/apps/web/src/components/working/summaryCard.ts b/apps/web/src/components/working/summaryCard.ts
 new file mode 100644
-index 0000000000..4e2dc915aa
+index 0000000000..00237238df
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryCard.ts
-@@ -0,0 +1,113 @@
-+import type { EnvironmentId, ProjectId, ScopedProjectRef } from "@t3tools/contracts";
+@@ -0,0 +1,135 @@
++import type {
++  EnvironmentId,
++  ProjectId,
++  ScopedProjectRef,
++  ScopedThreadRef,
++} from "@t3tools/contracts";
 +import { visibleThreadPullRequests } from "@t3tools/shared/threadPullRequests";
 +import type { SidebarThreadSummary } from "../../types";
 +import { evidence } from "./summaryLogic";
@@ -6548,7 +6565,7 @@ index 0000000000..4e2dc915aa
 +    .toSorted((a, b) => activity(b).localeCompare(activity(a)))
 +    .filter((thread) => !seen.has(thread.id) && seen.add(thread.id))
 +    .slice(0, 8);
-+  return evidence(
++  const input = evidence(
 +    await Promise.all(
 +      recent.map(async (thread) => ({
 +        ref: thread.id,
@@ -6568,13 +6585,30 @@ index 0000000000..4e2dc915aa
 +      })),
 +    ),
 +  );
++  // A ref is only a thread ID, so the copy it was read from is kept beside it.
++  const sources = recent
++    .filter((thread) => input.refs.has(thread.id))
++    .map(({ environmentId, id }) => ({ environmentId, threadId: id }));
++  return { ...input, sources };
++}
++
++/** The summarized copy of a ref. Results cached before copies were recorded take any. */
++export function summaryItemThread(
++  threads: readonly SidebarThreadSummary[],
++  sources: readonly ScopedThreadRef[] | undefined,
++  ref: string,
++) {
++  const source = sources?.find((item) => item.threadId === ref);
++  return threads.find(
++    (thread) => thread.id === ref && (!source || thread.environmentId === source.environmentId),
++  );
 +}
 diff --git a/apps/web/src/components/working/summaryClient.ts b/apps/web/src/components/working/summaryClient.ts
 new file mode 100644
-index 0000000000..c708169ca5
+index 0000000000..538325870b
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryClient.ts
-@@ -0,0 +1,191 @@
+@@ -0,0 +1,172 @@
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import {
 +  createEnvironmentRpcCommand,
@@ -6584,27 +6618,28 @@ index 0000000000..c708169ca5
 +import { connectionAtomRuntime } from "../../connection/runtime";
 +import { appAtomRegistry } from "../../rpc/atomRegistry";
 +import { projectEnvironment } from "../../state/projects";
-+import { liveShellEnvironmentIdsAtom } from "../../state/shell";
 +import { environmentThreadDetails, threadEnvironment } from "../../state/threads";
 +import { useAtomCommand } from "../../state/use-atom-command";
 +import { useOrchestrationCommand } from "../../state/use-orchestration-command";
 +import { type HelperClient, SummaryPaused } from "./summaryEngine";
-+import { helperMessageId, helperTitle, keptTitle } from "./summaryHelper";
++import { helperMessageId } from "./summaryHelper";
 +import { readOwned, writeOwned } from "./summaryStorage";
 +import { minute } from "./summaryLogic";
-+import {
-+  absentFromLiveList,
-+  helperActiveRun,
-+  helperUpdate,
-+  refusal,
-+  readHelperState,
-+} from "./summaryThread";
++import { bounded, helperActiveRun, helperChecks, helperUpdate, refusal } from "./summaryThread";
 +
 +const options = { reportFailure: false };
-+// A one-shot read from the server, so the delete guard never trusts a cached stream.
++// One-shot reads from the server, so the delete guard never trusts a cached stream.
 +const threadRead = createEnvironmentRpcCommand(connectionAtomRuntime, {
 +  label: "environment-data:working-summaries:thread-read",
 +  tag: ORCHESTRATION_V2_WS_METHODS.getThreadProjection,
++});
++const familyRead = createEnvironmentRpcCommand(connectionAtomRuntime, {
++  label: "environment-data:working-summaries:family-read",
++  tag: ORCHESTRATION_V2_WS_METHODS.getThreadFamily,
++});
++const titleRead = createEnvironmentRpcCommand(connectionAtomRuntime, {
++  label: "environment-data:working-summaries:title-read",
++  tag: ORCHESTRATION_V2_WS_METHODS.getThreadTitles,
 +});
 +export function useSummaryClient(environmentId: EnvironmentId): HelperClient {
 +  const start = useOrchestrationCommand(threadEnvironment.startTurn, options);
@@ -6615,9 +6650,8 @@ index 0000000000..c708169ca5
 +  const rename = useOrchestrationCommand(threadEnvironment.updateMetadata, options);
 +  const openScratch = useOrchestrationCommand(projectEnvironment.openScratch, options);
 +  const readThread = useAtomCommand(threadRead, options);
-+  // The raw shell snapshot: lists elsewhere filter helpers out.
-+  const shellThreads = () =>
-+    appAtomRegistry.get(threadEnvironment.snapshotAtom(environmentId))?.threads;
++  const readFamily = useAtomCommand(familyRead, options);
++  const readTitles = useAtomCommand(titleRead, options);
 +  const release = (threadId: ThreadId) =>
 +    writeOwned(
 +      environmentId,
@@ -6628,6 +6662,27 @@ index 0000000000..c708169ca5
 +    if (result._tag === "Failure") throw squashAtomCommandFailure(result);
 +    return result.value;
 +  };
++  const checks = helperChecks({
++    records: (threadId) =>
++      // Named record slices come back whole; the default read carries the messages.
++      read({ threadId, fields: ["runs", "subagents", "contextTransfers"] }),
++    newest: (threadId) => read({ threadId }),
++    async family(threadId) {
++      const result = await readFamily({ environmentId, input: { threadId } });
++      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
++      return result.value.threads;
++    },
++    async titles(threadId) {
++      const result = await readTitles({ environmentId, input: { threadIds: [threadId] } });
++      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
++      return result.value;
++    },
++    async rename(threadId, title) {
++      const result = await rename({ environmentId, input: { threadId, title } });
++      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
++    },
++    release,
++  });
 +  return {
 +    async start(threadId, projectId, modelSelection, title, text) {
 +      const createdAt = new Date().toISOString();
@@ -6710,55 +6765,15 @@ index 0000000000..c708169ca5
 +      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
 +    },
 +    async interrupt(threadId) {
-+      // Bounded like inspect: cleanup holds the lock while it waits.
-+      const unanswered = Promise.withResolvers<never>();
-+      const timeout = setTimeout(
-+        () => unanswered.reject(new Error("The environment did not answer")),
-+        15000,
-+      );
-+      const { runs } = await Promise.race([
-+        read({ threadId, fields: ["runs"] }),
-+        unanswered.promise,
-+      ]).finally(() => clearTimeout(timeout));
++      const { runs } = await bounded(read({ threadId, fields: ["runs"] }));
 +      const runId = helperActiveRun(runs, threadId);
 +      if (runId === null) return;
 +      const result = await interrupt({ environmentId, input: { threadId, runId } });
 +      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
 +    },
 +    owned: () => readOwned(environmentId),
-+    async inspect(threadId) {
-+      const unanswered = Promise.withResolvers<null>();
-+      const timeout = setTimeout(() => unanswered.resolve(null), 15000);
-+      try {
-+        const reads = await Promise.race([
-+          Promise.all([
-+            // Named record slices come back whole; the default read carries the messages.
-+            read({ threadId, fields: ["runs", "subagents", "contextTransfers"] }),
-+            read({ threadId }),
-+          ]),
-+          unanswered.promise,
-+        ]);
-+        const threads = shellThreads();
-+        return reads && threads ? readHelperState(threadId, ...reads, threads) : null;
-+      } finally {
-+        clearTimeout(timeout);
-+      }
-+    },
-+    async adopt(threadId) {
-+      const shell = shellThreads()?.find((thread) => thread.id === threadId);
-+      // Keep the record until the thread is visible, so a later sweep can finish this.
-+      if (!shell) throw new Error("Summary helper unavailable");
-+      // Only our marker is replaced, never a title someone chose.
-+      if (shell.title === helperTitle) {
-+        const result = await rename({ environmentId, input: { threadId, title: keptTitle } });
-+        if (result._tag === "Failure") throw squashAtomCommandFailure(result);
-+      }
-+      release(threadId);
-+    },
-+    releaseIfAbsent(threadId) {
-+      const live = appAtomRegistry.get(liveShellEnvironmentIdsAtom).has(environmentId);
-+      if (absentFromLiveList(live, shellThreads(), threadId)) release(threadId);
-+    },
++    ...checks,
++    release,
 +    async remove(threadId) {
 +      const result = await remove({ environmentId, input: { threadId } });
 +      if (result._tag === "Failure") throw squashAtomCommandFailure(result);
@@ -6768,10 +6783,10 @@ index 0000000000..c708169ca5
 +}
 diff --git a/apps/web/src/components/working/summaryEngine.test.ts b/apps/web/src/components/working/summaryEngine.test.ts
 new file mode 100644
-index 0000000000..4a58846194
+index 0000000000..fc2772ba21
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryEngine.test.ts
-@@ -0,0 +1,394 @@
+@@ -0,0 +1,430 @@
 +import {
 +  EnvironmentId,
 +  MessageId,
@@ -6788,6 +6803,7 @@ index 0000000000..4a58846194
 +  type HelperUpdate,
 +  runSummary,
 +  type SweepBackoff,
++  sweepDue,
 +  sweepHelpers,
 +} from "./summaryEngine";
 +import { helperId, helperMessageId, helperTitle } from "./summaryHelper";
@@ -6795,7 +6811,6 @@ index 0000000000..4a58846194
 +import { requestSummary } from "./summaryRequest";
 +import { readCache, readOwned, savePreference } from "./summaryStorage";
 +import {
-+  absentFromLiveList,
 +  helperActiveRun,
 +  helperReply,
 +  helperUpdate,
@@ -6853,7 +6868,8 @@ index 0000000000..4a58846194
 +      messages: value.messages.map((messageId) => ({ id: messageId, role: "user" })),
 +      turnItems: value.sent.map((messageId) => item({ type: "user_message", messageId })),
 +    } as unknown as Window,
-+    value.children.map((parentThreadId) => ({ lineage: { parentThreadId } })),
++    // T3 counts the thread itself in its family.
++    [id, ...value.children].map((member) => ({ id: member })),
 +  );
 +}
 +
@@ -6873,7 +6889,8 @@ index 0000000000..4a58846194
 +    inspect: vi.fn(async () => state()),
 +    adopt: vi.fn(async () => {}),
 +    remove: vi.fn(async () => {}),
-+    releaseIfAbsent: vi.fn(),
++    exists: vi.fn(async () => true),
++    release: vi.fn(),
 +    ...overrides,
 +  };
 +  const controller = new AbortController();
@@ -6908,15 +6925,27 @@ index 0000000000..4a58846194
 +      { inspect: async () => state({ runs: [mine, followUp], sent: [followUp] }) },
 +    ],
 +    ["a side chat", { inspect: async () => state({ transfers: [id] }) }],
-+    ["a child thread", { inspect: async () => state({ children: [id] }) }],
++    [
++      "an idle subagent only the family read lists",
++      {
++        inspect: async () =>
++          state({ children: [helperId("00000000-0000-4000-8000-000000000009")] }),
++      },
++    ],
 +    ["a subagent", { inspect: async () => state({ subagents: 1 }) }],
 +    ["a changed title", { inspect: async () => state({ title: "My notes" }) }],
 +  ];
 +  it.each(used)("keeps and releases a thread with %s", async (_name, overrides) => {
 +    const { commands } = fake(overrides);
 +    await disposeHelper(commands, id, true);
-+    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id);
++    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id, expect.any(String));
 +    expect(commands.remove).not.toHaveBeenCalled();
++  });
++
++  it("adopts with the title it has just read", async () => {
++    const { commands } = fake({ inspect: async () => state({ title: "My notes" }) });
++    await disposeHelper(commands, id, false);
++    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id, "My notes");
 +  });
 +
 +  const unproven: [string, Partial<HelperClient>][] = [
@@ -6951,14 +6980,14 @@ index 0000000000..4a58846194
 +      inspect: async () => state(written ? { messages: [mine, followUp] } : {}),
 +    });
 +    await disposeHelper(commands, id, true);
-+    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id);
++    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id, helperTitle);
 +    expect(commands.remove).not.toHaveBeenCalled();
 +  });
 +
 +  it("retries an unreadable leftover later", async () => {
 +    const { commands } = fake({ inspect: async () => null });
 +    const backoff: SweepBackoff = new Map();
-+    await sweepHelpers(commands, [{ id }], backoff);
++    await sweepHelpers(commands, backoff);
 +    expect(backoff.get(id)?.failures).toBe(1);
 +  });
 +
@@ -6969,62 +6998,84 @@ index 0000000000..4a58846194
 +    const result = run();
 +    (await ready)({ pending: [], final });
 +    expect(await result).toEqual(summary);
-+    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id);
++    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id, helperTitle);
 +    expect(commands.remove).not.toHaveBeenCalled();
 +  });
 +
-+  it("guards the sweep and leaves unrecorded threads alone", async () => {
-+    const other = helperId("00000000-0000-4000-8000-000000000001");
++  it("guards the sweep", async () => {
 +    const { commands } = fake({ inspect: async () => state({ transfers: [id] }) });
-+    await sweepHelpers(commands, [{ id }, { id: other }], new Map());
-+    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id);
++    await sweepHelpers(commands, new Map());
++    expect(commands.adopt).toHaveBeenCalledExactlyOnceWith(id, helperTitle);
 +    expect(commands.remove).not.toHaveBeenCalled();
 +  });
 +
-+  it("does not delete a helper before its launch is answered, then does", async () => {
++  it("stops a late launch at once, without the lock, and leaves it owned for the sweep", async () => {
++    const request = vi.fn();
++    vi.stubGlobal("navigator", { locks: { request } });
 +    const launch = Promise.withResolvers<void>();
 +    const { commands, controller, run } = fake({ start: () => launch.promise });
 +    const result = run();
 +    controller.abort();
 +    await expect(result).rejects.toThrow();
-+    expect(commands.inspect).not.toHaveBeenCalled();
++    // Unanswered: a sweep must neither touch it nor take its absence for a failed launch.
++    expect(sweepDue(commands, new Map())).toBe(false);
++    await sweepHelpers(commands, new Map());
++    expect(commands.exists).not.toHaveBeenCalled();
++    expect(commands.interrupt).not.toHaveBeenCalled();
 +    launch.resolve();
-+    await vi.waitFor(() => expect(commands.remove).toHaveBeenCalledWith(id));
-+    expect(commands.interrupt).toHaveBeenCalledWith(id);
++    await vi.waitFor(() => expect(commands.interrupt).toHaveBeenCalledExactlyOnceWith(id));
++    expect(request).not.toHaveBeenCalled();
++    expect(commands.inspect).not.toHaveBeenCalled();
++    expect(commands.remove).not.toHaveBeenCalled();
 +    expect(commands.watch).not.toHaveBeenCalled();
++    await sweepHelpers(commands, new Map());
++    expect(commands.remove).toHaveBeenCalledExactlyOnceWith(id);
 +  });
 +
-+  it("cleans up a late launch under the cross-tab lock, or leaves it for the sweep", async () => {
-+    for (const free of [true, false]) {
-+      const request = vi.fn(
-+        async (_name: string, _options: unknown, held: (lock: object | null) => Promise<void>) =>
-+          held(free ? {} : null),
-+      );
-+      vi.stubGlobal("navigator", { locks: { request } });
-+      const launch = Promise.withResolvers<void>();
-+      const { commands, controller, run } = fake({ start: () => launch.promise });
-+      const result = run();
-+      controller.abort();
-+      await expect(result).rejects.toThrow();
-+      expect(request).not.toHaveBeenCalled();
-+      launch.resolve();
-+      await vi.waitFor(() => expect(request).toHaveBeenCalledOnce());
-+      if (free) await vi.waitFor(() => expect(commands.remove).toHaveBeenCalledWith(id));
-+      else expect(commands.inspect).not.toHaveBeenCalled();
-+    }
-+  });
-+
-+  it("asks to forget a helper whose launch failed", async () => {
++  it("keeps the record of a failed launch and leaves the server to the sweep", async () => {
 +    const { commands, run } = fake({ start: () => Promise.reject(new Error("refused")) });
 +    await expect(run()).rejects.toThrow();
-+    expect(commands.releaseIfAbsent).toHaveBeenCalledExactlyOnceWith(id);
++    expect(commands.release).not.toHaveBeenCalled();
++    expect(commands.interrupt).not.toHaveBeenCalled();
++    expect(commands.inspect).not.toHaveBeenCalled();
++    expect(sweepDue(commands, new Map())).toBe(true);
 +  });
 +
-+  it("calls a launch absent only when a live list lacks the thread", () => {
-+    expect(absentFromLiveList(true, [], id)).toBe(true);
-+    expect(absentFromLiveList(true, [{ id }], id)).toBe(false);
-+    expect(absentFromLiveList(false, [], id)).toBe(false);
-+    expect(absentFromLiveList(true, undefined, id)).toBe(false);
++  it("releases an owned ID only when a fresh read says the thread does not exist", async () => {
++    const missing = fake({ exists: vi.fn(async () => false) });
++    await sweepHelpers(missing.commands, new Map());
++    expect(missing.commands.release).toHaveBeenCalledExactlyOnceWith(id);
++    expect(missing.commands.interrupt).not.toHaveBeenCalled();
++    expect(missing.commands.inspect).not.toHaveBeenCalled();
++
++    const offline = fake({ exists: () => Promise.reject(new Error("offline")) });
++    const backoff: SweepBackoff = new Map();
++    await sweepHelpers(offline.commands, backoff);
++    expect(offline.commands.release).not.toHaveBeenCalled();
++    expect(offline.commands.interrupt).not.toHaveBeenCalled();
++    expect(backoff.get(id)?.failures).toBe(1);
++  });
++
++  it("is due again once the backoff expires, until nothing is owned", async () => {
++    vi.useFakeTimers();
++    vi.setSystemTime(0);
++    let owned: string[] = [id];
++    let readable = false;
++    const { commands } = fake({
++      owned: () => owned,
++      inspect: async () => (readable ? state() : null),
++      remove: async () => void (owned = []),
++    });
++    const backoff: SweepBackoff = new Map();
++    expect(sweepDue(commands, backoff)).toBe(true);
++    await sweepHelpers(commands, backoff);
++    expect(sweepDue(commands, backoff)).toBe(false);
++    vi.advanceTimersByTime(minute);
++    expect(sweepDue(commands, backoff)).toBe(true);
++    readable = true;
++    await sweepHelpers(commands, backoff);
++    expect(owned).toEqual([]);
++    expect(sweepDue(commands, backoff)).toBe(false);
 +  });
 +});
 +
@@ -7100,7 +7151,7 @@ index 0000000000..4a58846194
 +    });
 +    const backoff: SweepBackoff = new Map();
 +    const attempts = () => remove.mock.calls.filter(([target]) => target === id).length;
-+    const sweep = () => sweepHelpers(commands, [{ id }, { id: other }], backoff);
++    const sweep = () => sweepHelpers(commands, backoff);
 +    await sweep();
 +    expect(remove).toHaveBeenCalledWith(other);
 +    await sweep();
@@ -7168,12 +7219,17 @@ index 0000000000..4a58846194
 +});
 diff --git a/apps/web/src/components/working/summaryEngine.ts b/apps/web/src/components/working/summaryEngine.ts
 new file mode 100644
-index 0000000000..244458b88c
+index 0000000000..66996c05b1
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryEngine.ts
-@@ -0,0 +1,255 @@
+@@ -0,0 +1,264 @@
 +import * as Schema from "effect/Schema";
-+import type { ModelSelection, ProjectId, RuntimeRequestId, ThreadId } from "@t3tools/contracts";
++import {
++  type ModelSelection,
++  type ProjectId,
++  type RuntimeRequestId,
++  ThreadId,
++} from "@t3tools/contracts";
 +import { helperMessageId, helperTitle, isSummaryHelper } from "./summaryHelper";
 +import { minute, parseSummary, redact, type evidence } from "./summaryLogic";
 +import { type HelperState, provesKept } from "./summaryThread";
@@ -7209,11 +7265,16 @@ index 0000000000..244458b88c
 +  owned: () => readonly string[];
 +  /** Fresh, unfiltered state; null or a rejection when it cannot be read in full. */
 +  inspect: (id: ThreadId) => Promise<HelperState | null>;
-+  /** Make the thread an ordinary one and forget we own it. Never deletes. */
-+  adopt: (id: ThreadId) => Promise<void>;
++  /**
++   * Make the thread an ordinary one and forget we own it. `title` is the one just read. Never
++   * deletes.
++   */
++  adopt: (id: ThreadId, title: string) => Promise<void>;
 +  remove: (id: ThreadId) => Promise<void>;
-+  /** Forget a helper whose launch failed, only if a live thread list proves it was never made. */
-+  releaseIfAbsent: (id: ThreadId) => void;
++  /** A fresh server read of whether the thread exists; rejects when it cannot tell. */
++  exists: (id: ThreadId) => Promise<boolean>;
++  /** Forget we own a thread that does not exist. */
++  release: (id: ThreadId) => void;
 +}
 +
 +export class SummaryPaused extends Schema.TaggedError<SummaryPaused>()("SummaryPaused", {
@@ -7264,30 +7325,37 @@ index 0000000000..244458b88c
 +  const state = await client.inspect(id);
 +  const owned = client.owned();
 +  if (isDisposable(owned, id, state)) return client.remove(id);
-+  if (state !== null && owned.includes(id) && provesKept(id, state)) return client.adopt(id);
++  if (state !== null && owned.includes(id) && provesKept(id, state))
++    return client.adopt(id, state.title);
 +  throw new Error("Summary helper unreadable");
 +}
 +
 +export type SweepBackoff = Map<string, { failures: number; at: number }>;
 +// Outlives a mount, so leaving and reopening Working does not retry a failing leftover at once.
 +const sweepBackoff: SweepBackoff = new Map();
++// Unanswered launches. The thread may not be made yet, so nothing may judge it.
++const launching = new Set<string>();
++
++const dueHelpers = (client: HelperClient, backoff: SweepBackoff) =>
++  client
++    .owned()
++    .filter((id) => !launching.has(id) && Date.now() >= (backoff.get(id)?.at ?? 0))
++    .map((id) => ThreadId.make(id));
++
++/** Whether a sweep has a leftover to try now. */
++export const sweepDue = (client: HelperClient, backoff = sweepBackoff) =>
++  dueHelpers(client, backoff).length > 0;
 +
 +/** One pass over recorded leftovers. A failure waits 1, 2, 4… up to 60 minutes and never throws. */
-+export async function sweepHelpers(
-+  client: HelperClient,
-+  threads: readonly { id: ThreadId }[],
-+  backoff = sweepBackoff,
-+) {
-+  const owned = client.owned();
-+  for (const { id } of threads) {
-+    if (!owned.includes(id)) continue;
-+    const last = backoff.get(id);
-+    if (last && Date.now() < last.at) continue;
++export async function sweepHelpers(client: HelperClient, backoff = sweepBackoff) {
++  for (const id of dueHelpers(client, backoff)) {
 +    try {
-+      await disposeHelper(client, id, true);
++      // Only the server's answer proves a thread was never made; a cached list does not.
++      if (await client.exists(id)) await disposeHelper(client, id, true);
++      else client.release(id);
 +      backoff.delete(id);
 +    } catch {
-+      const failures = (last?.failures ?? 0) + 1;
++      const failures = (backoff.get(id)?.failures ?? 0) + 1;
 +      backoff.set(id, {
 +        failures,
 +        at: Date.now() + Math.min(60, 2 ** (failures - 1)) * minute,
@@ -7347,20 +7415,17 @@ index 0000000000..244458b88c
 +  let closed = false;
 +  // A failed cleanup keeps the ownership record for a later sweep, and never costs the result.
 +  const discard = (stop: boolean) => disposeHelper(client, id, stop).catch(() => undefined);
-+  // The run has returned by now, so take the lock again; when it is held, the sweep has this one.
-+  const discardLate = () =>
-+    exclusive(
-+      () => discard(true),
-+      () => {},
-+    ).catch(() => undefined);
 +  try {
++    launching.add(id);
 +    const started = client.start(id, project, selection, helperTitle, prompt);
 +    void started
 +      .then(
 +        async () => {
 +          launched = true;
-+          // A launch acknowledgement can arrive after an abort.
-+          if (closed) return discardLate();
++          launching.delete(id);
++          // An acknowledgement after an abort: stop our run now, without waiting for the lock.
++          // The sweep deletes the thread.
++          if (closed) return client.interrupt(id).catch(() => undefined);
 +          unsubscribe = client.watch(id, (update) => {
 +            if (closed || cancelled) return;
 +            if (update.pauseUntil) {
@@ -7394,14 +7459,9 @@ index 0000000000..244458b88c
 +            }
 +          });
 +        },
-+        async (error: unknown) => {
-+          launched = true;
-+          try {
-+            client.releaseIfAbsent(id);
-+          } catch {
-+            // Storage refused the write, so the record stays for the sweep.
-+          }
-+          if (closed) return discardLate();
++        (error: unknown) => {
++          // The record stays: only the sweep's fresh read can tell whether the thread was made.
++          launching.delete(id);
 +          result.reject(
 +            isPaused(error)
 +              ? error
@@ -7423,7 +7483,7 @@ index 0000000000..244458b88c
 +    clearTimeout(timeout);
 +    signal.removeEventListener("abort", abort);
 +    unsubscribe?.();
-+    // While the launch is unanswered the thread may not be complete yet; its handler discards it.
++    // An unanswered or failed launch is left to the sweep.
 +    if (launched) await discard(!finished);
 +  }
 +}
@@ -7450,10 +7510,10 @@ index 0000000000..dc85ea4567
 +}
 diff --git a/apps/web/src/components/working/summaryLogic.test.ts b/apps/web/src/components/working/summaryLogic.test.ts
 new file mode 100644
-index 0000000000..ced68602c2
+index 0000000000..d1bd49c545
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryLogic.test.ts
-@@ -0,0 +1,448 @@
+@@ -0,0 +1,461 @@
 +import {
 +  EnvironmentId,
 +  ProjectId,
@@ -7518,7 +7578,8 @@ index 0000000000..ced68602c2
 +    })),
 +    adopt: vi.fn(async () => {}),
 +    remove: vi.fn(async () => {}),
-+    releaseIfAbsent: vi.fn(),
++    exists: vi.fn(async () => true),
++    release: vi.fn(),
 +  };
 +  const controller = new AbortController();
 +  return {
@@ -7635,6 +7696,13 @@ index 0000000000..ced68602c2
 +      "provider",
 +    );
 +    expect(providerBlock(provider, "missing", 0)).toBe("provider");
++    const probing = {
++      ...provider,
++      installed: false,
++      status: "warning" as const,
++      auth: { status: "unknown" as const },
++    };
++    expect(providerBlock(probing, "small", 0)).toBe("checking");
 +    expect(
 +      providerBlock(
 +        {
@@ -7889,25 +7957,30 @@ index 0000000000..ced68602c2
 +    expect(schedule.ready(30000)).toEqual(["kept"]);
 +  });
 +
-+  it("stops retrying a refused project but waits out a short block", () => {
++  it("drops a refused project with its reason but waits out a short block", () => {
 +    for (const kind of ["provider", "hour", "limited", "signin"] as const) {
 +      const schedule = due("web");
-+      expect(schedule.pick(30000, [{ key: "web" }], () => kind)).toBeUndefined();
++      const dropped = vi.fn();
++      const note = { kind, until: 60000 };
++      expect(schedule.pick(30000, [{ key: "web" }], () => note, dropped)).toBeUndefined();
 +      expect(schedule.ready(30000)).toEqual([]);
++      expect(dropped).toHaveBeenCalledExactlyOnceWith({ key: "web" }, note);
 +    }
-+    for (const kind of ["offline", "cooldown"] as const) {
++    for (const kind of ["offline", "cooldown", "checking"] as const) {
 +      const schedule = due("web");
-+      expect(schedule.pick(30000, [{ key: "web" }], () => kind)).toBeUndefined();
++      const dropped = vi.fn();
++      expect(schedule.pick(30000, [{ key: "web" }], () => ({ kind }), dropped)).toBeUndefined();
 +      expect(schedule.ready(30000)).toEqual(["web"]);
++      expect(dropped).not.toHaveBeenCalled();
 +    }
 +  });
 +});
 diff --git a/apps/web/src/components/working/summaryLogic.ts b/apps/web/src/components/working/summaryLogic.ts
 new file mode 100644
-index 0000000000..bdf9829ca4
+index 0000000000..29f822ed33
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryLogic.ts
-@@ -0,0 +1,257 @@
+@@ -0,0 +1,265 @@
 +import { ModelSelection, type ServerProvider } from "@t3tools/contracts";
 +import { exhaustedUsageWindow } from "@t3tools/shared/usageLimits";
 +import * as Schema from "effect/Schema";
@@ -7980,6 +8053,7 @@ index 0000000000..bdf9829ca4
 +    | "offline"
 +    | "nothing"
 +    | "provider"
++    | "checking"
 +    | "cooldown"
 +    | "hour"
 +    | "unchanged"
@@ -8065,9 +8139,12 @@ index 0000000000..bdf9829ca4
 +}
 +
 +export function providerBlock(provider: ServerProvider | undefined, model: string, now: number) {
++  const state = provider && getOnboardingProviderState(provider);
++  // Still being probed: unlike the refusals below, this passes on its own.
++  if (state === "checking") return "checking";
 +  if (
 +    !provider ||
-+    getOnboardingProviderState(provider) !== "ready" ||
++    state !== "ready" ||
 +    !provider.models.some((entry) => entry.slug === model || entry.aliases?.includes(model))
 +  )
 +    return "provider";
@@ -8147,39 +8224,45 @@ index 0000000000..bdf9829ca4
 +  }
 +  /**
 +   * The first due project that can run now. A project that is no longer listed, or is refused for
-+   * a while, stops being due, so it is not looked at again on every tick.
++   * a while, stops being due, so it is not looked at again on every tick. `dropped` gets the
++   * reason for a refusal.
 +   */
 +  pick<S extends { key: string }>(
 +    now: number,
 +    sources: readonly S[],
-+    blocked: (source: S) => SummaryNote["kind"] | null,
++    blocked: (source: S) => SummaryNote | null,
++    dropped?: (source: S, note: SummaryNote) => void,
 +  ): S | undefined {
 +    const listed = new Map(sources.map((source) => [source.key, source]));
 +    let picked: S | undefined;
 +    for (const project of this.ready(now)) {
 +      const source = listed.get(project);
-+      const kind = source ? blocked(source) : null;
-+      if (!source || (kind && lasting.has(kind))) this.due.delete(project);
-+      else if (!kind) picked ??= source;
++      const note = source ? blocked(source) : null;
++      if (!source || (note && lasting.has(note.kind))) {
++        this.due.delete(project);
++        if (source && note) dropped?.(source, note);
++      } else if (!note) picked ??= source;
 +    }
 +    return picked;
 +  }
 +}
 diff --git a/apps/web/src/components/working/summaryMessages.ts b/apps/web/src/components/working/summaryMessages.ts
 new file mode 100644
-index 0000000000..fb653d88ed
+index 0000000000..e14d28bcfd
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryMessages.ts
-@@ -0,0 +1,43 @@
+@@ -0,0 +1,45 @@
 +import { msg, type useMessages } from "gt-react";
 +import type { SummaryNote } from "./summaryLogic";
 +
++const unavailable = msg("Provider unavailable");
 +const messages = {
 +  busy: msg("Another summary is running. Try again shortly."),
 +  pending: msg("Updating summary…"),
 +  offline: msg("Summaries run on this computer, which isn't connected with thread access."),
 +  nothing: msg("Nothing to summarize yet"),
-+  provider: msg("Provider unavailable"),
++  provider: unavailable,
++  checking: unavailable,
 +  cooldown: msg("Wait 5 minutes between updates for this project."),
 +  hour: msg("This computer has reached 12 summaries in the past hour."),
 +  unchanged: msg("No changes since the last summary."),
@@ -8216,17 +8299,17 @@ index 0000000000..fb653d88ed
 +}
 diff --git a/apps/web/src/components/working/summaryRequest.test.ts b/apps/web/src/components/working/summaryRequest.test.ts
 new file mode 100644
-index 0000000000..d0083c33ca
+index 0000000000..f8e58a584f
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryRequest.test.ts
-@@ -0,0 +1,306 @@
+@@ -0,0 +1,346 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { mSource } from "gt-react";
 +import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 +import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
 +import { makeThreadFixture } from "../../test-fixtures";
 +import type { SummarySource } from "./summaryCard";
-+import type { HelperClient, HelperUpdate } from "./summaryEngine";
++import { type HelperClient, type HelperUpdate, SummaryPaused } from "./summaryEngine";
 +import { helperMessageId, helperTitle } from "./summaryHelper";
 +import { emptyBudget, off, pausedUntil, Preference, type SummaryNote } from "./summaryLogic";
 +import { noteText } from "./summaryMessages";
@@ -8315,7 +8398,8 @@ index 0000000000..d0083c33ca
 +    }),
 +    adopt: vi.fn(async () => {}),
 +    remove: vi.fn(async () => {}),
-+    releaseIfAbsent: vi.fn(),
++    exists: vi.fn(async () => true),
++    release: vi.fn(),
 +    ...overrides,
 +  };
 +  const controller = new AbortController();
@@ -8354,6 +8438,12 @@ index 0000000000..d0083c33ca
 +    for (const value of ["alpha title", "beta title", "alpha excerpt", "beta excerpt"])
 +      expect(prompt).toContain(value);
 +    expect(readCache(test.mac)).toMatchObject([{ project: "web", summary: { recent: items } }]);
++    expect(readCache(test.mac)[0]?.sources).toEqual(
++      expect.arrayContaining([
++        { environmentId: test.mac, threadId: "alpha" },
++        { environmentId: dev, threadId: "beta" },
++      ]),
++    );
 +    expect(readBudget(test.mac).attempts).toMatchObject([{ project: "web" }]);
 +    expect(readCache(dev)).toEqual([]);
 +  });
@@ -8458,6 +8548,39 @@ index 0000000000..d0083c33ca
 +    expect(readBudget(mac)).toEqual({ attempts, pauseUntil: 0 });
 +  });
 +
++  it("drops a sign-in pause when summaries are enabled again, keeping a usage pause", () => {
++    const mac = machine();
++    savePreference(mac, consented);
++    const attempts = [{ project: "web", at: 1 }];
++    writeBudget(mac, { attempts, pauseUntil: 5000, pauseSignIn: true });
++    savePreference(mac, { ...consented, timing: "5" });
++    savePreference(mac, { ...consented, consent: null });
++    expect(readBudget(mac).pauseUntil).toBe(5000);
++    savePreference(mac, { ...consented, consent: "again" });
++    expect(readBudget(mac)).toEqual({ attempts, pauseUntil: 0 });
++  });
++
++  it.each([
++    ["another model was chosen", { ...consented, selection: { ...selection, model: "other" } }],
++    ["summaries were turned off", off],
++  ])("writes no pause for a refusal that lands after %s", async (_name, changed) => {
++    vi.spyOn(console, "warn").mockImplementation(() => {});
++    const mac = machine();
++    const test = setup({
++      mac,
++      commands: {
++        start: async () => {
++          savePreference(mac, changed);
++          throw new SummaryPaused({ until: 5000, signIn: true });
++        },
++      },
++    });
++    savePreference(mac, consented);
++    expect(await test.run()).toBeUndefined();
++    expect(readBudget(mac).pauseUntil).toBe(0);
++    expect(readBudget(mac).attempts).toHaveLength(1);
++  });
++
 +  it("gives the launch error without the prompt, on screen or in the log", async () => {
 +    const warn = warnings();
 +    for (const [message, shown] of [
@@ -8528,12 +8651,12 @@ index 0000000000..d0083c33ca
 +});
 diff --git a/apps/web/src/components/working/summaryRequest.ts b/apps/web/src/components/working/summaryRequest.ts
 new file mode 100644
-index 0000000000..189962f410
+index 0000000000..c97dfe9896
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryRequest.ts
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,155 @@
 +import { sha256 } from "@noble/hashes/sha2";
-+import type { EnvironmentId, ProjectId, ThreadId } from "@t3tools/contracts";
++import type { EnvironmentId, ProjectId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 +import * as Schema from "effect/Schema";
 +import * as Hex from "effect/encoding/Hex";
 +import { randomUUID } from "../../lib/utils";
@@ -8584,7 +8707,7 @@ index 0000000000..189962f410
 +  home: ProjectId | null,
 +  threadId: ThreadId,
 +  current: Preference,
-+  input: ReturnType<typeof evidence>,
++  input: ReturnType<typeof evidence> & { sources?: readonly ScopedThreadRef[] },
 +  signal: AbortSignal,
 +): Promise<SummaryNote | undefined> {
 +  const { selection, consent } = current;
@@ -8625,10 +8748,14 @@ index 0000000000..189962f410
 +  try {
 +    const summary = await runSummary(commands, threadId, project, selection, input, signal);
 +    // Leaving Working during cleanup keeps the paid result; a revoked grant still drops it.
-+    cacheResult(id, { project: card, grant: consent, at: Date.now(), hash, summary });
++    const at = Date.now();
++    cacheResult(id, { project: card, grant: consent, at, hash, summary, sources: input.sources });
 +    return undefined;
 +  } catch (error) {
 +    if (isPaused(error)) {
++      const latest = readPreference(id);
++      // A refusal of a model or grant that has since changed says nothing about the current one.
++      if (latest.consent !== consent || !confirmed(latest, selection)) return undefined;
 +      const signIn = error.signIn === true;
 +      writeBudget(id, { ...readBudget(id), pauseUntil: error.until, pauseSignIn: signIn });
 +      return { kind: signIn ? "signin" : "limited", until: error.until };
@@ -8685,11 +8812,11 @@ index 0000000000..189962f410
 +}
 diff --git a/apps/web/src/components/working/summaryStorage.ts b/apps/web/src/components/working/summaryStorage.ts
 new file mode 100644
-index 0000000000..232e08b623
+index 0000000000..475b4a3ddd
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryStorage.ts
-@@ -0,0 +1,76 @@
-+import type { EnvironmentId } from "@t3tools/contracts";
+@@ -0,0 +1,82 @@
++import { type EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 +import * as Schema from "effect/Schema";
 +import {
 +  getLocalStorageItem,
@@ -8708,6 +8835,8 @@ index 0000000000..232e08b623
 +    at: Schema.Number,
 +    hash: Schema.String,
 +    summary: Summary,
++    /** The copy of each ref the summary was made from. */
++    sources: Schema.optional(Schema.Array(ScopedThreadRef)),
 +  }),
 +);
 +const Owned = Schema.Array(Schema.String);
@@ -8730,9 +8859,12 @@ index 0000000000..232e08b623
 +export const dropLegacyResults = (id: EnvironmentId) =>
 +  removeLocalStorageItem(legacy(id) + ":results");
 +export function savePreference(id: EnvironmentId, prefs: Preference) {
-+  const before = readPreference(id).selection;
++  const before = readPreference(id);
 +  // A pause belongs to the selection that was refused. Attempts stay, so the hourly cap holds.
-+  if (before && prefs.selection && !sameSelection(before, prefs.selection)) clearPause(id);
++  if (before.selection && prefs.selection && !sameSelection(before.selection, prefs.selection))
++    clearPause(id);
++  // Enabling again is how someone retries after signing in. A usage limit still stands.
++  else if (prefs.consent && prefs.consent !== before.consent) clearPause(id, "signin");
 +  writeLocalStorageValue(key(id), prefs, off, Preference);
 +  if (!prefs.consent || !prefs.selection)
 +    writeLocalStorageValue(key(id) + ":results", [], [], Cache);
@@ -8750,9 +8882,10 @@ index 0000000000..232e08b623
 +  getLocalStorageItem(key(id) + ":budget", Budget) ?? emptyBudget;
 +export const writeBudget = (id: EnvironmentId, budget: Budget) =>
 +  setLocalStorageItem(key(id) + ":budget", budget, Budget);
-+function clearPause(id: EnvironmentId) {
++function clearPause(id: EnvironmentId, only?: "signin") {
 +  try {
 +    const budget = readBudget(id);
++    if (only && !budget.pauseSignIn) return;
 +    writeBudget(id, { attempts: budget.attempts, pauseUntil: 0 });
 +  } catch (error) {
 +    // The pause only expires later; saving the choice matters more.
@@ -8767,10 +8900,10 @@ index 0000000000..232e08b623
 +  setLocalStorageItem(legacy(id) + ":helpers", ids, Owned);
 diff --git a/apps/web/src/components/working/summaryThread.test.ts b/apps/web/src/components/working/summaryThread.test.ts
 new file mode 100644
-index 0000000000..9cc1349a3b
+index 0000000000..932f953322
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryThread.test.ts
-@@ -0,0 +1,151 @@
+@@ -0,0 +1,208 @@
 +import {
 +  MessageId,
 +  OrchestrationV2TurnItemJson,
@@ -8782,9 +8915,9 @@ index 0000000000..9cc1349a3b
 +import * as Schema from "effect/Schema";
 +import { describe, expect, it, vi } from "vite-plus/test";
 +import { type HelperClient, runSummary } from "./summaryEngine";
-+import { helperId, helperMessageId, helperTitle } from "./summaryHelper";
++import { helperId, helperMessageId, helperTitle, keptTitle } from "./summaryHelper";
 +import { evidence, minute } from "./summaryLogic";
-+import { helperUpdate } from "./summaryThread";
++import { helperChecks, helperUpdate } from "./summaryThread";
 +
 +const id = helperId("12345678-1234-1234-1234-123456789012");
 +const run = RunId.make("run");
@@ -8870,7 +9003,8 @@ index 0000000000..9cc1349a3b
 +      }),
 +      adopt: vi.fn(async () => {}),
 +      remove: vi.fn(async () => {}),
-+      releaseIfAbsent: vi.fn(),
++      exists: vi.fn(async () => true),
++      release: vi.fn(),
 +    };
 +    const result = runSummary(
 +      client,
@@ -8922,16 +9056,72 @@ index 0000000000..9cc1349a3b
 +    });
 +  });
 +});
++
++describe("what the helper client reads from the server", () => {
++  const sent = helperMessageId(id);
++  const child = ThreadId.make("idle-subagent");
++  type Server = Parameters<typeof helperChecks>[0];
++  function server(overrides: Partial<Server> = {}) {
++    const value: Server = {
++      records: async () =>
++        ({
++          thread: { id, title: helperTitle },
++          runs: [{ userMessageId: sent }],
++          subagents: [],
++          contextTransfers: [],
++        }) as unknown as Awaited<ReturnType<Server["records"]>>,
++      newest: async () =>
++        ({
++          messages: [{ id: sent, role: "user" }],
++          turnItems: [{ type: "user_message", messageId: sent }],
++        }) as unknown as Awaited<ReturnType<Server["newest"]>>,
++      family: async () => [{ id }],
++      titles: async () => ({}),
++      rename: vi.fn(async () => {}),
++      release: vi.fn(),
++      ...overrides,
++    };
++    return value;
++  }
++
++  it("counts family members the shell snapshot leaves out", async () => {
++    expect((await helperChecks(server()).inspect(id))?.dependents).toBe(0);
++    const family = async () => [{ id }, { id: child }];
++    expect((await helperChecks(server({ family })).inspect(id))?.dependents).toBe(1);
++  });
++
++  it("fails the whole read when the family cannot be read", async () => {
++    const family = () => Promise.reject(new Error("unavailable"));
++    await expect(helperChecks(server({ family })).inspect(id)).rejects.toThrow("unavailable");
++  });
++
++  it("says a thread exists only while the server still has a title for it", async () => {
++    const titles = async () => ({ [id]: "Anything" });
++    expect(await helperChecks(server({ titles })).exists(id)).toBe(true);
++    expect(await helperChecks(server()).exists(id)).toBe(false);
++  });
++
++  it("renames only the marker title, and releases either way", async () => {
++    const named = server();
++    await helperChecks(named).adopt(id, "My notes");
++    expect(named.rename).not.toHaveBeenCalled();
++    expect(named.release).toHaveBeenCalledExactlyOnceWith(id);
++    const marked = server();
++    await helperChecks(marked).adopt(id, helperTitle);
++    expect(marked.rename).toHaveBeenCalledExactlyOnceWith(id, keptTitle);
++    expect(marked.release).toHaveBeenCalledExactlyOnceWith(id);
++  });
++});
 diff --git a/apps/web/src/components/working/summaryThread.ts b/apps/web/src/components/working/summaryThread.ts
 new file mode 100644
-index 0000000000..c8c02647d5
+index 0000000000..c8649fd2ee
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryThread.ts
-@@ -0,0 +1,174 @@
+@@ -0,0 +1,210 @@
 +import { turnItemIsWorkspacePreparation } from "@t3tools/client-runtime/state/turn-item-presentation";
 +import type { OrchestrationV2ThreadProjection, RunId, ThreadId } from "@t3tools/contracts";
-+import { type HelperUpdate, shortReason } from "./summaryEngine";
-+import { helperMessageId, isSummaryHelper } from "./summaryHelper";
++import { type HelperClient, type HelperUpdate, shortReason } from "./summaryEngine";
++import { helperMessageId, helperTitle, isSummaryHelper, keptTitle } from "./summaryHelper";
 +import { minute } from "./summaryLogic";
 +import { finalRunText } from "./workingOverview.logic";
 +
@@ -8998,15 +9188,6 @@ index 0000000000..c8c02647d5
 +  return active?.userMessageId === helperMessageId(id) ? active.id : null;
 +}
 +
-+/** A launch that failed leaves no thread; only a live list can say so. */
-+export function absentFromLiveList(
-+  live: boolean,
-+  threads: readonly { id: ThreadId }[] | undefined,
-+  id: ThreadId,
-+) {
-+  return live && threads !== undefined && !threads.some((thread) => thread.id === id);
-+}
-+
 +/** What the helper's projection says now; null until our turn is in it. */
 +export function helperUpdate(
 +  projection: Pick<OrchestrationV2ThreadProjection, "runs" | "turnItems" | "runtimeRequests">,
@@ -9069,7 +9250,8 @@ index 0000000000..c8c02647d5
 +
 +/**
 + * What a delete would destroy, from unfiltered reads. `records` must be the full record slices;
-+ * `newest` may be the server's newest-rows snapshot. Null means the thread cannot be read in full
++ * `newest` may be the server's newest-rows snapshot, and `family` is T3's thread family, which
++ * lists the subagents a shell snapshot leaves out. Null means the thread cannot be read in full
 + * and nothing read so far shows anyone else using it.
 + */
 +export function readHelperState(
@@ -9079,7 +9261,7 @@ index 0000000000..c8c02647d5
 +    "thread" | "runs" | "subagents" | "contextTransfers"
 +  >,
 +  newest: Pick<OrchestrationV2ThreadProjection, "messages" | "turnItems">,
-+  threads: readonly { lineage: { parentThreadId: ThreadId | null } }[],
++  family: readonly { id: ThreadId }[],
 +): HelperState | null {
 +  const mine = helperMessageId(id);
 +  if (records.thread.id !== id) return null;
@@ -9094,13 +9276,57 @@ index 0000000000..c8c02647d5
 +    dependents:
 +      records.subagents.length +
 +      records.contextTransfers.filter((transfer) => transfer.sourceThreadId === id).length +
-+      threads.filter((thread) => thread.lineage.parentThreadId === id).length,
++      // Our helper is its family's root, so every other member descends from it.
++      family.filter((member) => member.id !== id).length,
 +  };
 +  // Our message opens the thread, so a window that still holds it holds everything after it.
 +  const whole = newest.turnItems.some(
 +    (item) => item.type === "user_message" && item.messageId === mine,
 +  );
 +  return whole || provesKept(id, state) ? state : null;
++}
++
++/** Cleanup holds the lock while it waits, so no read may wait forever. */
++export async function bounded<A>(work: Promise<A>) {
++  const unanswered = Promise.withResolvers<never>();
++  const timeout = setTimeout(
++    () => unanswered.reject(new Error("The environment did not answer")),
++    15000,
++  );
++  try {
++    return await Promise.race([work, unanswered.promise]);
++  } finally {
++    clearTimeout(timeout);
++  }
++}
++
++type Records = Parameters<typeof readHelperState>[1];
++type Newest = Parameters<typeof readHelperState>[2];
++
++/** What the client asks and tells the server about a leftover, apart from the React hooks. */
++export function helperChecks(server: {
++  records: (id: ThreadId) => Promise<Records>;
++  newest: (id: ThreadId) => Promise<Newest>;
++  family: (id: ThreadId) => Promise<readonly { id: ThreadId }[]>;
++  titles: (id: ThreadId) => Promise<Readonly<Record<string, string>>>;
++  rename: (id: ThreadId, title: string) => Promise<void>;
++  release: (id: ThreadId) => void;
++}): Pick<HelperClient, "inspect" | "adopt" | "exists"> {
++  return {
++    async inspect(id) {
++      const reads = await bounded(
++        Promise.all([server.records(id), server.newest(id), server.family(id)]),
++      );
++      return readHelperState(id, ...reads);
++    },
++    async adopt(id, title) {
++      // Only our marker is replaced, never a title someone chose.
++      if (title === helperTitle) await server.rename(id, keptTitle);
++      server.release(id);
++    },
++    // Archived threads have a title here; deleted and unknown ones do not.
++    exists: async (id) => Object.hasOwn(await bounded(server.titles(id)), id),
++  };
 +}
 diff --git a/apps/web/src/components/working/workingOutcomes.ts b/apps/web/src/components/working/workingOutcomes.ts
 new file mode 100644
@@ -9213,10 +9439,10 @@ index 0000000000..dc2eadcd3d
 +}
 diff --git a/apps/web/src/components/working/workingOverview.logic.test.ts b/apps/web/src/components/working/workingOverview.logic.test.ts
 new file mode 100644
-index 0000000000..04e57c54fc
+index 0000000000..f9a620e5b6
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.test.ts
-@@ -0,0 +1,2418 @@
+@@ -0,0 +1,2433 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import { mSource } from "gt-react";
@@ -10515,10 +10741,25 @@ index 0000000000..04e57c54fc
 +    expect(recordDrawerTriage(reopened, null, "snooze", true)).toBe(reopened);
 +    expect(recordDrawerTriage(null, first.instanceId, "snooze", true)).toBeNull();
 +    // Without auto-advance nothing is recorded to move on.
-+    expect(recordDrawerTriage(first, first.instanceId, "snooze", false)).toEqual({
++    expect(recordDrawerTriage(first, first.instanceId, "settle", false)).toEqual({
 +      ...first,
 +      startedInInbox: true,
 +    });
++  });
++
++  it("does not move on from a running thread whose queued snooze was dropped", () => {
++    const running = { instanceId: Symbol("running"), startedInInbox: false };
++    const snoozed = recordDrawerTriage(running, running.instanceId, "snooze", true);
++    expect(snoozed).toEqual({ ...running, triageRecorded: "snooze" });
++    // The outbox dropped the snooze, so the shell never confirms it.
++    expect(
++      isDrawerTriaged({
++        ...stillListed,
++        startedInInbox: snoozed!.startedInInbox,
++        inInbox: false,
++        recordedTriageConfirmed: false,
++      }),
++    ).toBe(false);
 +  });
 +
 +  it("follows membership alone when nothing was recorded (auto-advance off)", () => {
@@ -11637,10 +11878,10 @@ index 0000000000..04e57c54fc
 +});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..3683267175
+index 0000000000..f73c1f90e4
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,2132 @@
+@@ -0,0 +1,2137 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -13071,7 +13312,12 @@ index 0000000000..3683267175
 +  autoAdvance: boolean,
 +): D | null {
 +  if (current === null || instanceId === null || current.instanceId !== instanceId) return current;
-+  return { ...current, startedInInbox: true, ...(autoAdvance ? { triageRecorded: action } : {}) };
++  return {
++    ...current,
++    // A queued snooze can still be dropped, so it must not make a running thread read as triaged.
++    ...(action === "settle" ? { startedInInbox: true } : {}),
++    ...(autoAdvance ? { triageRecorded: action } : {}),
++  };
 +}
 +
 +/**
