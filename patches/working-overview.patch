@@ -956,10 +956,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..1fe85ee420
+index 0000000000..370329ad53
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,535 @@
+@@ -0,0 +1,538 @@
 +import { CardSummaries } from "./WorkingSummaries";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -992,6 +992,7 @@ index 0000000000..1fe85ee420
 +  homeFinishedThreads,
 +  pullRequestSyncAge,
 +  splitHomePullRequestChips,
++  userActionDetail,
 +  workingHomeSectionIds,
 +  workingThreadKey,
 +  type WorkingDecision,
@@ -1364,7 +1365,9 @@ index 0000000000..1fe85ee420
 +            {detail ??
 +              (status.label === "Failed"
 +                ? (thread.runtime?.lastError ?? live.text)
-+                : (live.text ?? thread.goal?.objective))}
++                : (userActionDetail(thread, status.label, m) ??
++                  live.text ??
++                  thread.goal?.objective))}
 +          </span>
 +        </span>
 +      </>
@@ -4428,10 +4431,10 @@ index 0000000000..443d336a50
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawer.tsx b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 new file mode 100644
-index 0000000000..44a13993ce
+index 0000000000..cfd1e9ff4d
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawer.tsx
-@@ -0,0 +1,564 @@
+@@ -0,0 +1,586 @@
 +import {
 +  scopedThreadKey,
 +  scopeProjectRef,
@@ -4455,6 +4458,7 @@ index 0000000000..44a13993ce
 +  Maximize2Icon,
 +  MessageSquareIcon,
 +  PanelRightIcon,
++  PictureInPicture2Icon,
 +  RotateCcwIcon,
 +  XIcon,
 +} from "lucide-react";
@@ -4483,6 +4487,7 @@ index 0000000000..44a13993ce
 +import { useProject, useProjects, useQuietThreadShell } from "../../state/entities";
 +import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 +import { textDirection } from "../../textDirection";
++import { popOutThread } from "../../threadPopoutActions";
 +import { useThreadPopout } from "../../threadPopoutStore";
 +import type { SidebarThreadSummary } from "../../types";
 +import ChatView from "../ChatView";
@@ -4839,7 +4844,10 @@ index 0000000000..44a13993ce
 +          {panelShown ? (
 +            <Button type="button" variant="secondary" size="xs" className="me-1" onClick={showChat}>
 +              <MessageSquareIcon aria-hidden />
-+              <T>Back to chat</T>
++              {/* A narrow pane keeps the icon so the header's buttons still fit. */}
++              <span className="sr-only @md/drawer:not-sr-only">
++                <T>Back to chat</T>
++              </span>
 +            </Button>
 +          ) : tabCount > 0 && shell !== null && !poppedOut ? (
 +            <SharedTooltipTrigger
@@ -4916,6 +4924,23 @@ index 0000000000..44a13993ce
 +          ) : null}
 +
 +          <Separator orientation="vertical" className="mx-1 h-4" />
++
++          <SharedTooltipTrigger
++            render={
++              <Button
++                type="button"
++                variant="ghost-muted"
++                size="icon-xs"
++                aria-label={gt`Pop out thread window`}
++                disabled={shell === null}
++                onClick={() => popOutThread(threadRef, m)}
++              />
++            }
++            label={gt`Pop out window`}
++            side="bottom"
++          >
++            <PictureInPicture2Icon aria-hidden />
++          </SharedTooltipTrigger>
 +
 +          <SharedTooltipTrigger
 +            render={
@@ -5211,10 +5236,10 @@ index 0000000000..b25421fdae
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadRow.tsx b/apps/web/src/components/working/WorkingThreadRow.tsx
 new file mode 100644
-index 0000000000..c5ca848de7
+index 0000000000..33935f8001
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadRow.tsx
-@@ -0,0 +1,531 @@
+@@ -0,0 +1,535 @@
 +import { scopeProjectRef, scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import { resolveThreadProviderStack } from "@t3tools/client-runtime/state/models";
 +import {
@@ -5258,6 +5283,7 @@ index 0000000000..c5ca848de7
 +import {
 +  extractActiveChangedFiles,
 +  extractLiveThreadDetail,
++  userActionDetail,
 +  type WorkingOverviewEntry,
 +  type WorkingOverviewStatus,
 +  type WorkingRowNews,
@@ -5335,7 +5361,10 @@ index 0000000000..c5ca848de7
 +  const detail =
 +    status.label === "Failed"
 +      ? (thread.runtime?.lastError ?? liveInfo.text)
-+      : (liveInfo.text ?? thread.goal?.objective ?? thread.pendingBackgroundTasks[0]?.description);
++      : (userActionDetail(thread, status.label, m) ??
++        liveInfo.text ??
++        thread.goal?.objective ??
++        thread.pendingBackgroundTasks[0]?.description);
 +  const isSettled = status.label === "Settled";
 +  const isSnoozed = status.label === "Snoozed";
 +
@@ -8752,10 +8781,10 @@ index 0000000000..dc2eadcd3d
 +}
 diff --git a/apps/web/src/components/working/workingOverview.logic.test.ts b/apps/web/src/components/working/workingOverview.logic.test.ts
 new file mode 100644
-index 0000000000..04f8f51655
+index 0000000000..4acb44c7da
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.test.ts
-@@ -0,0 +1,2305 @@
+@@ -0,0 +1,2326 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import { mSource } from "gt-react";
@@ -8803,6 +8832,7 @@ index 0000000000..04f8f51655
 +  resolveLauncherProjectKey,
 +  resolveQueueItemThread,
 +  retainFailureOnOpen,
++  userActionDetail,
 +  SEEN_COMPLETION_STATUS,
 +  type WorkingRetainedFailure,
 +} from "./workingOverview.logic";
@@ -9285,6 +9315,26 @@ index 0000000000..04f8f51655
 +      pendingBackgroundTasks: [signInTask],
 +      ...overrides,
 +    });
++
++  it("names the task the user has to finish on a Needs you row", () => {
++    const tasks = [
++      { ...signInTask, taskId: "task-server", description: "vp dev", needsUserAction: undefined },
++      { ...signInTask, taskId: "task-unnamed", description: undefined },
++      signInTask,
++    ];
++    const waiting = needsYou("sign-in", { pendingBackgroundTasks: tasks });
++
++    expect(userActionDetail(waiting, "Needs you", mSource)).toBe("Sign in to the registry");
++    expect(userActionDetail(waiting, "Working", mSource)).toBeNull();
++    // Nothing described to name: the row falls back to the agent's latest message.
++    expect(
++      userActionDetail(
++        needsYou("unnamed", { pendingBackgroundTasks: tasks.slice(0, 2) }),
++        "Needs you",
++        mSource,
++      ),
++    ).toBeNull();
++  });
 +
 +  it("ranks and counts Needs you like any other request for input", () => {
 +    const sections = group([
@@ -11063,16 +11113,17 @@ index 0000000000..04f8f51655
 +});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..7d0e9af33a
+index 0000000000..9548a1a08a
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,2056 @@
+@@ -0,0 +1,2074 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
 +  sortInboxThreadsByReturn,
 +  sortWorkingThreadsBySend,
 +} from "@t3tools/client-runtime/state/thread-inbox";
++import { presentPendingBackgroundWork } from "@t3tools/client-runtime/state/thread-execution";
 +import { filterVisibleThreadListThreads } from "@t3tools/client-runtime/state/thread-list";
 +import {
 +  effectiveSnoozed,
@@ -11864,6 +11915,23 @@ index 0000000000..7d0e9af33a
 +}
 +
 +const ACTIVE_ITEM_STATUSES: ReadonlySet<string> = new Set(["pending", "running", "waiting"]);
++
++/**
++ * The work a "Needs you" thread waits on the user to finish, as its pending background task
++ * describes it. Read from the thread's shell, so a row that is not live names it too.
++ */
++export function userActionDetail(
++  thread: Pick<EnvironmentThreadShell, "pendingBackgroundTasks">,
++  statusLabel: string,
++  resolve: MessageResolver,
++): string | null {
++  if (statusLabel !== "Needs you") return null;
++  const described = thread.pendingBackgroundTasks.filter(
++    (task) => task.needsUserAction === true && task.description?.trim(),
++  );
++  const first = presentPendingBackgroundWork(described, resolve)?.items[0];
++  return first ? truncateLine(first.label) : null;
++}
 +
 +/**
 + * Extracts a concise, structured detail line from a live thread projection:
