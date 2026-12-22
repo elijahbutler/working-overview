@@ -13,7 +13,7 @@
   <img src="./.github/readme/hero.png" width="100%" alt="Working Overview with two inbox threads, three active threads, and a conversation open alongside them" />
 </p>
 
-> **Unofficial add-on.** Working Overview is an independent, open-source patch set for the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) web frontend. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. This repository ships only source patches and a local build script — no T3 Code binaries or brand assets.
+> **Unofficial add-on.** Working Overview is an independent, open-source patch set for the MIT-licensed [T3 Code](https://github.com/pingdotgg/t3code) web frontend. It is not affiliated with, endorsed by, or maintained by T3 Tools, Inc. This repository holds source patches. Its releases are built from them in public.
 
 Open a thread beside your inbox. Reply, approve, settle, or snooze it, and the next thread opens automatically. Running threads stay in view below. It changes only the frontend.
 
@@ -25,54 +25,38 @@ Open a thread beside your inbox. Reply, approve, settle, or snooze it, and the n
 - **Needs you.** One queue of decisions (approvals, questions, guest requests, failures, plans to review). **Next** opens the thread that is actually asking, including a subagent, and cycles through all of them.
 - **Auto-advance.** Reply, approve, settle, or snooze, and the next inbox thread opens once the server confirms. The side chat stays put if the action fails, is still pending, or you're offline. It closes when the inbox is empty.
 - **At a glance.** Woke and Done markers on inbox rows, PR blockers (failed checks, changes requested, conflicts) sorted first, and a warning when a machine is offline instead of a false "All caught up".
-- **T3-style side chat.** The side chat header matches T3 Code's thread header: the project / parent / title breadcrumb opens the thread menu, the snooze menu offers your snooze presets or a custom time, and the tabs the thread has open (side chats, subagents, diff, files, terminals, browser) sit above the chat.
+- **T3-style side chat.** The side chat header matches T3 Code's thread header: the project / parent / title breadcrumb opens the thread menu, the snooze menu offers your snooze presets or a custom time, and the tabs the thread has open (side chats, subagents, diff, files, terminals, browser) sit above the chat. Files and tabs open inside the side chat, with **Back to chat**. The open side chat stays in the page's address, so going back from the full thread view reopens it.
 - **Subagents.** Running and completed subagents appear under their parent thread. Open one, then return with **Back to parent thread**.
 - **Collision warnings.** Get a warning when two active agents edit the same checkout or file.
 - **Customize.** Show or hide pull requests, usage, limits, and keyboard hints from **Customize** or **Settings → Working**.
 
 ## Install
 
-Built for **T3 Code Nightly `0.1.17-nightly.20261212.6133`** (upstream tag `v0.1.17-nightly.20261212.6133`). Check **About T3 Code** for your version. Other versions may fail to load; if that happens, choose **View → Restore Bundled Frontend**.
+1. Download **[working-overview.zip](https://github.com/elijahbutler/working-overview/releases/latest/download/working-overview.zip)** and unzip it.
+2. In T3 Code desktop, open **View → Use Custom Frontend…** (on Windows and Linux, tap **Alt** to show the menu), choose **Browse…**, and select the unzipped `working-overview` folder.
+3. Choose **Trust and Use**, then open **Working overview** in the sidebar.
 
-> **Only use code you trust.** A custom frontend can read your conversations, access connected environments, and run commands. Save unsent work before switching, and inspect [patches/working-overview.patch](./patches/working-overview.patch) before building.
+Each [release](https://github.com/elijahbutler/working-overview/releases) names the T3 Code version it's built for. Check yours in **About T3 Code**. Another version may fail to load; if it does, choose **View → Restore Bundled Frontend**.
 
-Requires `git` and [Vite+](https://viteplus.dev) (`vp`, see the upstream [development guide](https://github.com/pingdotgg/t3code/blob/main/docs/operations/00_development.md#prerequisites)).
+> **Only use code you trust.** A custom frontend can read your conversations, access connected environments, and run commands. Every release is built in public by [this workflow](./.github/workflows/release.yml) from the [patches](./patches) in this repo. To check that your download came from that build, run `gh attestation verify working-overview.zip --repo elijahbutler/working-overview`.
 
-### macOS and Linux
+### Build it yourself
 
-Clone this repo and run the local builder. It clones official `pingdotgg/t3code` at the pinned tag, verifies the commit hash, applies the patches, and builds the frontend into `~/.t3/custom-frontends/working-overview` (never touching `~/.t3/userdata`):
+Requires `git` and [Vite+](https://viteplus.dev). Replace the version with the one in **About T3 Code**:
 
-```bash
+```sh
 git clone https://github.com/elijahbutler/working-overview.git
-cd working-overview
-./build.sh
-```
-
-Then in T3 Code desktop:
-
-1. Open **View → Use Custom Frontend…** (on Linux, tap **Alt** to show the menu).
-2. Paste `~/.t3/custom-frontends/working-overview`, or choose **Browse…** and select that folder.
-3. Choose **Trust and Use**.
-4. Open **Working overview** in the sidebar.
-
-### Windows (or manual build)
-
-```powershell
-git clone https://github.com/elijahbutler/working-overview.git
-git clone --depth 1 --branch v0.1.17-nightly.20261212.6133 https://github.com/pingdotgg/t3code.git t3code-working
+git clone --depth 1 --branch v0.1.17-nightly.20261217.6373 https://github.com/pingdotgg/t3code.git t3code-working
 cd t3code-working
-git apply ..\working-overview\patches\working-overview.patch ..\working-overview\patches\working-overview-i18n.patch
+git apply ../working-overview/patches/working-overview.patch ../working-overview/patches/working-overview-i18n.patch
 vp i
-cd apps\web
+cd apps/web
 vp build
 ```
 
-Then in T3 Code desktop:
+In step 2 above, select `t3code-working/apps/web/dist` instead.
 
-1. Tap **Alt** to show the menu and open **View → Use Custom Frontend…**.
-2. Choose **Browse…** and select `t3code-working\apps\web\dist` (the folder containing `index.html`).
-3. Choose **Trust and Use**.
-4. Open **Working overview** in the sidebar.
+For local development on macOS or Linux, [`./build.sh`](./build.sh) does the same for the pinned version and installs the result into `~/.t3/custom-frontends/working-overview`. Choose that folder in step 2.
 
 ## Keyboard shortcuts
 
@@ -88,17 +72,16 @@ Then in T3 Code desktop:
 
 ## When T3 Code updates
 
-Nightly builds update frequently. When T3 Code updates to a newer version:
-
-1. Pull the latest patches in this repo (`git pull`) once updated for your Nightly tag.
-2. Re-run `./build.sh`. T3 Code watches the build folder and reloads the window automatically when the new build lands.
-
-If a newer desktop build breaks compatibility before an update is ready, choose **View → Restore Bundled Frontend**.
+Download and unzip the release for your new version, choose its folder in **View → Use Custom Frontend…**, and delete the old folder. If there's no release for your version yet, choose **View → Restore Bundled Frontend** until there is.
 
 ## Switch back or uninstall
 
 1. Choose **View → Restore Bundled Frontend** in T3 Code desktop. Your servers, running agents, connections, and preferences stay intact.
-2. Delete `~/.t3/custom-frontends/working-overview` and `~/.t3/custom-frontends/.working-overview-src` (or your `t3code-working` folder on Windows).
+2. Delete the `working-overview` folder. If you used `build.sh`, also delete `~/.t3/custom-frontends/.working-overview-src`.
+
+## Publishing a release
+
+In this repo's **Actions** tab, open **Release**, choose **Run workflow**, and enter the T3 Code version. If the patches no longer apply to that version, the run fails before publishing anything.
 
 ## Issues
 

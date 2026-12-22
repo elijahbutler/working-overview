@@ -2,8 +2,8 @@
 set -eu
 
 UPSTREAM_REPO="https://github.com/pingdotgg/t3code.git"
-UPSTREAM_TAG="v0.1.17-nightly.20261212.6133"
-UPSTREAM_SHA="12b85feed0ca0ed922b433599cbdb60f08a69703"
+UPSTREAM_TAG="v0.1.17-nightly.20261217.6373"
+UPSTREAM_SHA="a00766079a851f2a9b28d388725d9541cdad1c82"
 
 SCRIPT_DIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
 CODE_PATCH="$SCRIPT_DIR/patches/working-overview.patch"

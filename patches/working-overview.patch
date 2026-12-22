@@ -1,5 +1,5 @@
 diff --git a/apps/web/src/components/ChatView.tsx b/apps/web/src/components/ChatView.tsx
-index 470f4cd76b..13be17ebc6 100644
+index 02a7efb775..9b342b59af 100644
 --- a/apps/web/src/components/ChatView.tsx
 +++ b/apps/web/src/components/ChatView.tsx
 @@ -71,7 +71,7 @@ import { usePendingThreadRequests } from "./chat/usePendingThreadRequests";
@@ -11,7 +11,7 @@ index 470f4cd76b..13be17ebc6 100644
  import { feedbackBannerItem } from "./chat/ComposerFeedback";
  import { freshSessionBannerItem } from "./chat/ComposerFreshSession";
  import { heldComposerSendBannerItem } from "./chat/ComposerHeldSendBanner";
-@@ -518,6 +518,8 @@ type ChatViewProps =
+@@ -526,6 +526,8 @@ type ChatViewProps =
  
  const DismissedFallbackWindowSchema = Schema.NullOr(Schema.String);
  
@@ -20,7 +20,38 @@ index 470f4cd76b..13be17ebc6 100644
  const ignoreComposerFocus = () => {};
  
  function createPromptHistoryReader(input: {
-@@ -2924,6 +2926,10 @@ export default function ChatView(props: ChatViewProps) {
+@@ -606,6 +608,7 @@ export default function ChatView(props: ChatViewProps) {
+     embedded: parentPanel,
+   } = props;
+   const embedded = parentPanel !== undefined;
++  const embeddedOwnPanel = parentPanel?.showsOwnPanel === true;
+   const view = useOwnerWindow();
+   // A thread pop-out draws the whole workspace in its own window. It is pinned to its thread:
+   // only the main window's chat follows the app's route and takes app-wide actions.
+@@ -1357,7 +1360,8 @@ export default function ChatView(props: ChatViewProps) {
+   const rightPanelState = poppedOut
+     ? withoutConversationSurfaces(storedRightPanelState)
+     : storedRightPanelState;
+-  const shouldUsePlanSidebarSheet = prefersPlanSidebarSheet && rightPanelState.maximized !== true;
++  const shouldUsePlanSidebarSheet =
++    !embeddedOwnPanel && prefersPlanSidebarSheet && rightPanelState.maximized !== true;
+   const activeRightPanelSurface = rightPanelState.isOpen
+     ? (rightPanelState.surfaces.find((surface) => surface.id === rightPanelState.activeSurfaceId) ??
+       null)
+@@ -1405,8 +1409,10 @@ export default function ChatView(props: ChatViewProps) {
+   );
+   const canMaximizeRightPanel = rightPanelOpen;
+   // An embedded side chat has no panel; a stale maximized flag would hide its own column.
+-  const rightPanelMaximized =
+-    !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
++  // A pane that shows its own panel has no room for both, so an open panel takes all of it.
++  const rightPanelMaximized = embeddedOwnPanel
++    ? canMaximizeRightPanel
++    : !embedded && canMaximizeRightPanel && rightPanelState.maximized === true;
+   const inlineRightPanelOwnsTitleBar = rightPanelOpen && !shouldUsePlanSidebarSheet;
+   const [threadPanelPopoverHandle] = useState(PopoverCreateHandle);
+   const [chatCanvasStore] = useState(createChatCanvasStore);
+@@ -3008,6 +3014,10 @@ export default function ChatView(props: ChatViewProps) {
      beginLocalDispatch,
      resetLocalDispatch,
      scrollToEnd,
@@ -31,8 +62,8 @@ index 470f4cd76b..13be17ebc6 100644
      persistThreadSettingsForNextTurn,
    });
    const activeThreadHasCompactableConversation = hasCompactableConversation({
-@@ -3247,6 +3253,8 @@ export default function ChatView(props: ChatViewProps) {
-   useChatShortcuts({
+@@ -3337,6 +3347,8 @@ export default function ChatView(props: ChatViewProps) {
+   const findStepRef = useChatShortcuts({
      enabled: activeThreadId !== null && !backgroundThread,
      embedded,
 +    // A host that owns triage takes the settle shortcut from its side chat's pane.
@@ -40,8 +71,32 @@ index 470f4cd76b..13be17ebc6 100644
      composerElement: composerOverlayElement,
      keybindings,
      scriptKeybindings,
+@@ -4800,12 +4812,12 @@ export default function ChatView(props: ChatViewProps) {
+             onAddTerminalContext={addTerminalContextToDraftStable}
+           />
+         )}
+-        {activeThreadRef && !embedded ? (
++        {activeThreadRef && (!embedded || embeddedOwnPanel) ? (
+           <RightPanelTerminalReconciler threadRef={activeThreadRef} />
+         ) : null}
+       </div>
+ 
+-      {rightPanelPresent && activeThreadRef && !embedded ? (
++      {rightPanelPresent && activeThreadRef && (!embedded || embeddedOwnPanel) ? (
+         <ChatRightPanel
+           ref={rightPanelTabsRef}
+           threadRef={activeThreadRef}
+@@ -4819,7 +4831,7 @@ export default function ChatView(props: ChatViewProps) {
+           getShortcutContext={getShortcutContextStable}
+           maximized={rightPanelMaximized}
+           layoutControls={
+-            rightPanelOpen ? (
++            rightPanelOpen && !embeddedOwnPanel ? (
+               <div className="mr-px flex items-center gap-1">
+                 <RightPanelMaximizeControl
+                   maximized={rightPanelMaximized}
 diff --git a/apps/web/src/components/CommandPalette.tsx b/apps/web/src/components/CommandPalette.tsx
-index 0168e41fbd..26e8ccbba2 100644
+index cceb75af9d..02844430f9 100644
 --- a/apps/web/src/components/CommandPalette.tsx
 +++ b/apps/web/src/components/CommandPalette.tsx
 @@ -62,6 +62,7 @@ import {
@@ -52,7 +107,7 @@ index 0168e41fbd..26e8ccbba2 100644
    AppWindowIcon,
    ArrowLeftIcon,
    BotIcon,
-@@ -2032,6 +2033,17 @@ function OpenCommandPaletteDialog(props: {
+@@ -2077,6 +2078,17 @@ function OpenCommandPaletteDialog(props: {
      });
    }
  
@@ -71,10 +126,10 @@ index 0168e41fbd..26e8ccbba2 100644
      kind: "action",
      value: "action:usage",
 diff --git a/apps/web/src/components/RightPanelTabs.tsx b/apps/web/src/components/RightPanelTabs.tsx
-index 744e97ac72..c101ba52f5 100644
+index 137ab003a8..7b3b5517f1 100644
 --- a/apps/web/src/components/RightPanelTabs.tsx
 +++ b/apps/web/src/components/RightPanelTabs.tsx
-@@ -658,7 +658,7 @@ function RightPanelEmptyState(props: {
+@@ -657,7 +657,7 @@ function RightPanelEmptyState(props: {
    );
  }
  
@@ -83,7 +138,7 @@ index 744e97ac72..c101ba52f5 100644
    surface: RightPanelSurface,
    sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
    terminalLabelsById: ReadonlyMap<string, string>,
-@@ -728,7 +728,7 @@ function sameOrigin(left: string, right: string): boolean {
+@@ -727,7 +727,7 @@ function sameOrigin(left: string, right: string): boolean {
    }
  }
  
@@ -92,7 +147,7 @@ index 744e97ac72..c101ba52f5 100644
    surface: RightPanelSurface,
    sessions: Readonly<Record<string, PreviewSessionSnapshot>>,
    desktopByTabId: Readonly<Record<string, DesktopPreviewOverlay>>,
-@@ -741,7 +741,7 @@ function previewFaviconOf(
+@@ -740,7 +740,7 @@ function previewFaviconOf(
    return { url, capturedUrl };
  }
  
@@ -102,10 +157,10 @@ index 744e97ac72..c101ba52f5 100644
    previewUrl,
    previewCapturedUrl,
 diff --git a/apps/web/src/components/Sidebar.tsx b/apps/web/src/components/Sidebar.tsx
-index 2ed4e08721..4e23f33f31 100644
+index 97ecbb49cc..8b357eb263 100644
 --- a/apps/web/src/components/Sidebar.tsx
 +++ b/apps/web/src/components/Sidebar.tsx
-@@ -13,8 +13,6 @@ import {
+@@ -12,8 +12,6 @@ import {
  import { discardComposerDraft } from "../lib/discardComposerDraft";
  import { requestCustomSnooze } from "./customSnoozeDialogStore";
  import { useAtomValue } from "@effect/atom-react";
@@ -120,18 +175,18 @@ index 2ed4e08721..4e23f33f31 100644
  } from "../state/entities";
 -import { environmentPresentations } from "../state/presentation";
  import { primaryServerKeybindingsAtom } from "../state/server";
- import { environmentProjects } from "../state/projects";
+ import { environmentProjects, projectIconFallbacksByKeyAtom } from "../state/projects";
  import { threadEnvironment } from "../state/threads";
-@@ -243,7 +240,7 @@ import {
-   snoozeWakeLabel,
-   type SnoozePreset,
- } from "./Sidebar.snooze";
+@@ -238,7 +235,7 @@ import { SidebarPointerSensor } from "./Sidebar.pointer";
+ import { createSidebarListMotion } from "./Sidebar.motion";
+ import { createSidebarShiftGuard } from "./Sidebar.shiftGuard";
+ import { pickSnoozePreset, resolveSnoozePresets, type SnoozePreset } from "./Sidebar.snooze";
 -import { deriveProviderEntriesByEnvironment } from "../providerInstances";
 +import { sidebarProviderEntriesAtom } from "../state/sidebarProviderEntries";
  import { useStableCallback } from "../hooks/useStableCallback";
  import {
    resolveSidebarRouteReveal,
-@@ -310,55 +307,6 @@ declare module "@tanstack/react-router" {
+@@ -308,55 +305,6 @@ declare module "@tanstack/react-router" {
  
  let nextFileDropNavigationId = 0;
  
@@ -187,7 +242,7 @@ index 2ed4e08721..4e23f33f31 100644
  // Most sidebar renders, such as each environment's reconnect, leave a row's props unchanged.
  const MemoSortableThreadRow = memo(SortableThreadRow);
  
-@@ -394,6 +342,7 @@ function SidebarSortableContext({
+@@ -399,6 +347,7 @@ function SidebarSortableContext({
    );
  }
  
@@ -196,10 +251,10 @@ index 2ed4e08721..4e23f33f31 100644
  const EMPTY_THREADS: readonly EnvironmentThreadShell[] = [];
  const EMPTY_DRAFT_IDS: readonly DraftId[] = [];
 diff --git a/apps/web/src/components/ThreadStatusIndicators.tsx b/apps/web/src/components/ThreadStatusIndicators.tsx
-index 04e81bfc63..8e23b80295 100644
+index 75326ea742..832798440f 100644
 --- a/apps/web/src/components/ThreadStatusIndicators.tsx
 +++ b/apps/web/src/components/ThreadStatusIndicators.tsx
-@@ -229,7 +229,7 @@ function changeRequestTerminologyForUrl(url: string | undefined) {
+@@ -239,7 +239,7 @@ function changeRequestTerminologyForUrl(url: string | undefined) {
    return (host ?? sourceControlClients.get(undefined)).changeRequest;
  }
  
@@ -208,7 +263,7 @@ index 04e81bfc63..8e23b80295 100644
    link: ThreadPullRequestLink,
  ): LinkedThreadPullRequestStatus | null {
    const snapshot = link.snapshot;
-@@ -463,17 +463,22 @@ function prStatusLabels(
+@@ -475,17 +475,22 @@ function prStatusLabels(
    }
  }
  
@@ -229,35 +284,36 @@ index 04e81bfc63..8e23b80295 100644
      readonly status: PrStatusIndicator | null;
 +    readonly text?: ThreadPullRequestBadgeText | undefined;
    },
-   resolve: MessageResolver = m,
+   resolve: MessageResolver = mSource,
  ): ThreadPullRequestBadgePresentation | null {
-@@ -489,7 +494,7 @@ function resolveThreadPullRequestBadgePresentation(
+@@ -501,7 +506,7 @@ function resolveThreadPullRequestBadgePresentation(
          changeRequestTermKind(terminology),
          resolve,
        ),
 -      text: badge.layers,
 +      text: text === "full" ? resolve(msg`${{ count: badge.layers }} stacked`) : badge.layers,
+       more: badge.layers - 1,
      };
    }
-   if (number === undefined || url === undefined) return null;
-@@ -512,14 +517,14 @@ function resolveThreadPullRequestBadgePresentation(
+@@ -525,7 +530,7 @@ function resolveThreadPullRequestBadgePresentation(
        Icon: aggregate.Icon,
        toneClassName: aggregate.toneClassName,
        label: moreLinkedBadgeLabel(badge.state, tooltip, badge.others, resolve),
 -      text: `+${badge.others + 1}`,
 +      text: text === "full" ? `#${number} +${badge.others}` : `+${badge.others + 1}`,
+       more: badge.others,
      };
    }
-   return {
+@@ -533,7 +538,7 @@ function resolveThreadPullRequestBadgePresentation(
      Icon: status?.Icon ?? PullRequestGlyph.pullRequest,
      toneClassName: status?.colorClass ?? "text-muted-foreground",
      label: tooltip,
 -    text: number,
 +    text: text === "full" ? `#${number}` : number,
+     more: 0,
    };
  }
- 
-@@ -535,6 +540,7 @@ export function ThreadPullRequestBadgeControl({
+@@ -550,6 +555,7 @@ export function ThreadPullRequestBadgeControl({
    onOpenList,
    onOpenPullRequest,
    side,
@@ -265,7 +321,7 @@ index 04e81bfc63..8e23b80295 100644
  }: {
    render: ReactElement<{ render?: useRender.RenderProp }>;
    badge: ThreadPullRequestBadge | null;
-@@ -547,9 +553,13 @@ export function ThreadPullRequestBadgeControl({
+@@ -562,9 +568,13 @@ export function ThreadPullRequestBadgeControl({
    onOpenList: () => void;
    onOpenPullRequest: (event: MouseEvent<HTMLElement>, url?: string) => void;
    side?: ThreadLinkBadgeSide | undefined;
@@ -281,10 +337,10 @@ index 04e81bfc63..8e23b80295 100644
    return (
      <PullRequestBadge
 diff --git a/apps/web/src/components/chat/useChatShortcuts.ts b/apps/web/src/components/chat/useChatShortcuts.ts
-index c4670490a1..6ec98d31ec 100644
+index 65d1c1a0eb..c617daa1aa 100644
 --- a/apps/web/src/components/chat/useChatShortcuts.ts
 +++ b/apps/web/src/components/chat/useChatShortcuts.ts
-@@ -107,6 +107,8 @@ interface ChatShortcutsInput {
+@@ -126,6 +126,8 @@ interface ChatShortcutsInput {
     * dismissal on its pane and leaving non-composer window shortcuts to the outer chat.
     */
    readonly embedded?: boolean;
@@ -293,10 +349,10 @@ index c4670490a1..6ec98d31ec 100644
    readonly composerElement?: HTMLElement | null;
    readonly keybindings: ResolvedKeybindingsConfig;
    readonly scriptKeybindings: ResolvedKeybindingsConfig;
-@@ -261,13 +263,15 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
-   const handleSideChatShortcut = useEffectEvent((event: KeyboardEvent, pane: HTMLElement) => {
+@@ -319,13 +321,15 @@ export function useChatShortcuts(input: ChatShortcutsInput) {
      if (event.defaultPrevented || isCommandPaletteOpen(view)) return;
      if (sideChatOwnerFor(event.target) !== pane || !isSideChatCommandTarget(event.target)) return;
+     if (handleFindShortcut(event)) return;
 +    const isOwnCommand = (candidate: KeybindingCommand) =>
 +      SIDE_CHAT_OWN_COMMANDS.has(candidate) || input.embeddedOwnCommands?.has(candidate) === true;
      const command = resolveChatShortcutCommand(event, input.keybindings, input.scriptKeybindings, {
@@ -312,7 +368,7 @@ index c4670490a1..6ec98d31ec 100644
        command &&
        (isInsideComposerFloatingLayer(event.target) ||
 diff --git a/apps/web/src/components/chat/useThreadLifecycle.tsx b/apps/web/src/components/chat/useThreadLifecycle.tsx
-index 05e337b343..f303896c0e 100644
+index b354366c1a..357bb87cd8 100644
 --- a/apps/web/src/components/chat/useThreadLifecycle.tsx
 +++ b/apps/web/src/components/chat/useThreadLifecycle.tsx
 @@ -90,7 +90,11 @@ import type { RunStopPresentation } from "@t3tools/client-runtime/state/thread-e
@@ -328,7 +384,7 @@ index 05e337b343..f303896c0e 100644
  import type { useLocalDispatchState } from "./useLocalDispatchState";
  const RELATED_THREAD_SHELL_WAIT_MS = 1_000;
  
-@@ -147,6 +151,11 @@ interface ThreadLifecycleInput {
+@@ -146,6 +150,11 @@ interface ThreadLifecycleInput {
    readonly beginLocalDispatch: LocalDispatchState["beginLocalDispatch"];
    readonly resetLocalDispatch: LocalDispatchState["resetLocalDispatch"];
    readonly scrollToEnd: (animated?: boolean) => void;
@@ -340,7 +396,7 @@ index 05e337b343..f303896c0e 100644
    readonly persistThreadSettingsForNextTurn: (input: {
      threadId: ThreadId;
      createdAt: string;
-@@ -198,6 +207,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -196,6 +205,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
      beginLocalDispatch,
      resetLocalDispatch,
      scrollToEnd,
@@ -351,7 +407,7 @@ index 05e337b343..f303896c0e 100644
      persistThreadSettingsForNextTurn,
    } = input;
    const gt = useGT();
-@@ -257,17 +270,28 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -255,17 +268,28 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
      lastVisitedAt: activeThreadLastVisitedAt,
      latestRunCompletedAt: activeLatestRun?.completedAt ?? null,
    });
@@ -382,7 +438,7 @@ index 05e337b343..f303896c0e 100644
      const threadKey = scopedThreadKey(activeThreadRef);
      setUnsettlingThreadKey(threadKey);
      // Commands settle into a result, so this always runs.
-@@ -294,7 +318,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -292,7 +316,9 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
      threadTriagePermitted,
    );
    const [unsnoozingThreadKey, setUnsnoozingThreadKey] = useState<string | null>(null);
@@ -393,7 +449,7 @@ index 05e337b343..f303896c0e 100644
    const handleUnsnoozeActiveThread = async () => {
      if (!activeThreadRef || !threadTriagePermitted(activeThreadRef.environmentId)) return;
      const threadKey = scopedThreadKey(activeThreadRef);
-@@ -306,6 +332,12 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -304,6 +330,12 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
        recovery.runId === activeThreadShell?.latestRun?.runId &&
        activeThreadShell?.snoozedUntil != null &&
        Date.parse(activeThreadShell.snoozedUntil) === Date.parse(recovery.resetAt);
@@ -406,8 +462,8 @@ index 05e337b343..f303896c0e 100644
      const result = recoveryOwnsSnooze
        ? await updateThreadMetadata({
            environmentId: activeThreadRef.environmentId,
-@@ -525,6 +557,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
-       toastManager.add({ type: "info", title: m(msg("This thread is no longer available")) });
+@@ -526,6 +558,11 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+       });
        return;
      }
 +    if (onOpenEmbeddedThread !== undefined) {
@@ -418,7 +474,7 @@ index 05e337b343..f303896c0e 100644
      // A subagent or side chat opens beside this thread or in its place; its own parent, like any
      // other thread, only in its place.
      if (
-@@ -735,6 +772,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
+@@ -748,6 +785,10 @@ export function useThreadLifecycle(input: ThreadLifecycleInput) {
        if (!threadTriagePermitted(environmentId)) return false;
        // A held key would toggle back on every repeat; act on the first press only.
        if (event.repeat || !activeThreadShell || !activeThreadRef || !serverConfigLoaded) return;
@@ -462,7 +518,7 @@ index 32158cb505..c4453fa569 100644
    "/settings/projects": PanelsTopLeftIcon,
    "/settings/keybindings": KeyboardIcon,
 diff --git a/apps/web/src/components/settings/SidebarRowLayoutRow.tsx b/apps/web/src/components/settings/SidebarRowLayoutRow.tsx
-index 13bbeb53fd..6f583e7d51 100644
+index 923cc3bd02..0bd0a35f65 100644
 --- a/apps/web/src/components/settings/SidebarRowLayoutRow.tsx
 +++ b/apps/web/src/components/settings/SidebarRowLayoutRow.tsx
 @@ -50,7 +50,7 @@ import {
@@ -748,7 +804,7 @@ index 0000000000..4787e88129
 +  );
 +}
 diff --git a/apps/web/src/components/settings/settingsSearch.ts b/apps/web/src/components/settings/settingsSearch.ts
-index 71ad04f153..16a857dbd2 100644
+index 4214b17aa4..d1ade02ec4 100644
 --- a/apps/web/src/components/settings/settingsSearch.ts
 +++ b/apps/web/src/components/settings/settingsSearch.ts
 @@ -24,6 +24,7 @@ export type SettingsPath =
@@ -759,7 +815,7 @@ index 71ad04f153..16a857dbd2 100644
    | "/settings/diffs"
    | "/settings/keybindings"
    | "/settings/snap-shot"
-@@ -106,6 +107,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
+@@ -107,6 +108,7 @@ export const SETTINGS_SECTION_LABELS: Readonly<Record<SettingsPath, string>> = {
    "/settings/general": msg("General"),
    "/settings/appearance": msg("Appearance"),
    "/settings/chat": msg("Chat"),
@@ -767,7 +823,7 @@ index 71ad04f153..16a857dbd2 100644
    "/settings/diffs": msg("Diffs & pull requests"),
    "/settings/keybindings": msg("Keybindings"),
    "/settings/snap-shot": msg("SnapShots"),
-@@ -149,6 +151,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
+@@ -150,6 +152,7 @@ const ALL_SETTINGS_NAV_GROUPS: ReadonlyArray<SettingsNavGroup> = [
        "/settings/general",
        "/settings/appearance",
        "/settings/chat",
@@ -775,7 +831,7 @@ index 71ad04f153..16a857dbd2 100644
        "/settings/diffs",
        "/settings/keybindings",
        "/settings/voice",
-@@ -1694,6 +1697,60 @@ const SETTINGS_SEARCH_ITEMS = [
+@@ -1725,6 +1728,60 @@ const SETTINGS_SEARCH_ITEMS = [
      to: "/settings/archived",
      searchTerms: [msg("restore reopen deleted history projects")],
    },
@@ -836,7 +892,7 @@ index 71ad04f153..16a857dbd2 100644
  ] as const satisfies ReadonlyArray<SettingsSearchItem>;
  
  export type SettingsSearchItemId = (typeof SETTINGS_SEARCH_ITEMS)[number]["id"];
-@@ -1707,6 +1764,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
+@@ -1738,6 +1795,7 @@ const SETTINGS_CATEGORY_SCOPES: Readonly<Record<SettingsPath, SettingsSearchScop
    "/settings/voice": null,
    "/settings/appearance": null,
    "/settings/chat": null,
@@ -845,7 +901,7 @@ index 71ad04f153..16a857dbd2 100644
    "/settings/snap-shot": null,
    "/settings/keybindings": null,
 diff --git a/apps/web/src/components/sidebar/SidebarChrome.tsx b/apps/web/src/components/sidebar/SidebarChrome.tsx
-index 13c3bf5c42..34a5173fcd 100644
+index 28c7d064bf..4104c37a85 100644
 --- a/apps/web/src/components/sidebar/SidebarChrome.tsx
 +++ b/apps/web/src/components/sidebar/SidebarChrome.tsx
 @@ -1,4 +1,10 @@
@@ -872,7 +928,7 @@ index 13c3bf5c42..34a5173fcd 100644
    const handleUsageClick = () => {
      if (isMobile) {
        setOpenMobile(false);
-@@ -300,6 +311,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
+@@ -301,6 +312,11 @@ const SidebarUtilityMenu = memo(function SidebarUtilityMenu() {
              label={gt`Settings`}
              onClick={handleSettingsClick}
            />
@@ -885,7 +941,7 @@ index 13c3bf5c42..34a5173fcd 100644
              <SidebarUtilityItem
                icon={<PullRequestGlyph.pullRequest />}
 diff --git a/apps/web/src/components/sidebar/mainAppLocation.ts b/apps/web/src/components/sidebar/mainAppLocation.ts
-index f5309e6808..084c297d44 100644
+index c66671fcf6..8799aaad4a 100644
 --- a/apps/web/src/components/sidebar/mainAppLocation.ts
 +++ b/apps/web/src/components/sidebar/mainAppLocation.ts
 @@ -16,7 +16,8 @@ export function isAppModalPage(pathname: string) {
@@ -1441,10 +1497,10 @@ index 0000000000..1fe85ee420
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..46595e91c7
+index 0000000000..6a37707e96
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1609 @@
+@@ -0,0 +1,1637 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1454,9 +1510,9 @@ index 0000000000..46595e91c7
 +  scopeProjectRef,
 +  scopeThreadRef,
 +} from "@t3tools/client-runtime/environment";
-+import type { ScopedThreadRef, ThreadId } from "@t3tools/contracts";
++import { EnvironmentId, ThreadId, type ScopedThreadRef } from "@t3tools/contracts";
++import { useNavigate, useSearch } from "@tanstack/react-router";
 +import { Atom } from "effect/reactivity";
-+import { useNavigate } from "@tanstack/react-router";
 +import * as Schema from "effect/Schema";
 +import { part, plural, T, useGT, useMessages, Var } from "gt-react";
 +import {
@@ -1532,10 +1588,12 @@ index 0000000000..46595e91c7
 +  entryNeedsAttention,
 +  filterWorkingOverviewByFocus,
 +  findNextAttentionEntry,
++  findWorkingRowThread,
 +  groupEntriesByProject,
 +  groupWorkingOverviewThreads,
 +  inboxEntryRank,
 +  isDrawerTriaged,
++  isWorkingDrawerListed,
 +  isRecordedTriageConfirmed,
 +  recordDrawerTriage,
 +  matchesWorkingOverviewQuery,
@@ -1590,6 +1648,12 @@ index 0000000000..46595e91c7
 +  (): ReadonlySet<ThreadId> => new Set<ThreadId>(),
 +);
 +
++export interface WorkingOverviewSearch {
++  /** Environment and thread of the open side chat. */
++  readonly env?: string;
++  readonly thread?: string;
++}
++
 +interface OpenDrawerState {
 +  readonly ref: ScopedThreadRef;
 +  readonly startedInInbox: boolean;
@@ -1617,6 +1681,8 @@ index 0000000000..46595e91c7
 +   * the opening that dispatched it, so closing and reopening the same thread starts clean.
 +   */
 +  readonly instanceId: symbol;
++  /** Reopened from the URL. It shows at once; the rest is filled in once its thread is listed. */
++  readonly restored?: true;
 +}
 +
 +function isEnvironmentDisconnected(
@@ -1630,6 +1696,7 @@ index 0000000000..46595e91c7
 +  const gt = useGT();
 +  const m = useMessages();
 +  const navigate = useNavigate();
++  const search = useSearch({ from: "/_chat/working" });
 +  const threads = useQuietThreadShells();
 +  const projects = useProjects();
 +  const projectGroups = useSidebarProjectGroups();
@@ -1666,7 +1733,18 @@ index 0000000000..46595e91c7
 +  // never sends a second one.
 +  const triageInFlightRef = useRef<Set<string>>(new Set());
 +  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-+  const [openDrawer, setOpenDrawer] = useState<OpenDrawerState | null>(null);
++  const [openDrawer, setOpenDrawer] = useState<OpenDrawerState | null>(() => {
++    if (search.env === undefined || search.thread === undefined) return null;
++    const ref = scopeThreadRef(EnvironmentId.make(search.env), ThreadId.make(search.thread));
++    return {
++      ref,
++      rowRef: ref,
++      startedInInbox: false,
++      restored: true,
++      queueOrder: [],
++      instanceId: Symbol("working-drawer"),
++    };
++  });
 +  // The launcher's project is captured when it opens, so inbox changes never move it.
 +  const [quickNew, setQuickNew] = useState<{
 +    readonly open: boolean;
@@ -1866,22 +1944,6 @@ index 0000000000..46595e91c7
 +    );
 +  const isKeyInInbox = (key: string): boolean => findInboxEntry(key) !== undefined;
 +
-+  /** The row that lists `key`: its own, or the row of the thread it is a child or requester of. */
-+  const findRowThread = (key: string): SidebarThreadSummary | null => {
-+    for (const section of WORKING_OVERVIEW_SECTIONS) {
-+      for (const entry of allSections[section.id]) {
-+        if (
-+          workingThreadKey(entry.thread) === key ||
-+          entry.children.some((child) => workingThreadKey(child.thread) === key) ||
-+          (entry.requesters ?? []).some((requester) => workingThreadKey(requester) === key)
-+        ) {
-+          return entry.thread;
-+        }
-+      }
-+    }
-+    return null;
-+  };
-+
 +  /** The drawer state for opening `ref`, remembering a failure so viewing it is not triage. */
 +  const drawerStateFor = (
 +    ref: ScopedThreadRef,
@@ -1902,7 +1964,8 @@ index 0000000000..46595e91c7
 +          }
 +        : null,
 +    );
-+    const rowThread = findRowThread(anchorKey) ?? findRowThread(key);
++    const rowThread =
++      findWorkingRowThread(allSections, anchorKey) ?? findWorkingRowThread(allSections, key);
 +    return {
 +      ref,
 +      rowRef: rowThread ? scopeThreadRef(rowThread.environmentId, rowThread.id) : ref,
@@ -1938,6 +2001,14 @@ index 0000000000..46595e91c7
 +  let effectiveDrawer = prefs.openInSideChat ? openDrawer : null;
 +  if (!prefs.openInSideChat && openDrawer !== null) {
 +    setOpenDrawer(null);
++  } else if (openDrawer?.restored) {
++    // Reopened from the URL: once its thread is listed, treat it as if it had been clicked.
++    const drawerKey = `${openDrawer.ref.environmentId}:${openDrawer.ref.threadId}`;
++    if (findWorkingRowThread(allSections, drawerKey) !== null) {
++      effectiveDrawer = drawerStateFor(openDrawer.ref);
++      setOpenDrawer(effectiveDrawer);
++      setSelectedKey(drawerKey);
++    }
 +  } else if (openDrawer !== null) {
 +    const drawerKey = `${openDrawer.ref.environmentId}:${openDrawer.ref.threadId}`;
 +    const rowKey = `${openDrawer.rowRef.environmentId}:${openDrawer.rowRef.threadId}`;
@@ -1948,6 +2019,7 @@ index 0000000000..46595e91c7
 +      startedInInbox: openDrawer.startedInInbox,
 +      decisionKeys: allDecisionKeys,
 +      inInbox: isKeyInInbox(anchorKey),
++      listed: isWorkingDrawerListed(allSections, anchorKey, rowKey),
 +      actionPending:
 +        pendingTriage.has(drawerKey) ||
 +        pendingTriage.has(rowKey) ||
@@ -1987,6 +2059,18 @@ index 0000000000..46595e91c7
 +  }
 +
 +  const openThreadRef = effectiveDrawer?.ref ?? null;
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- mirrors the open side chat into the URL so Back from the full thread view reopens it
++  useEffect(() => {
++    const env = openThreadRef?.environmentId;
++    const thread = openThreadRef?.threadId;
++    if (search.env === env && search.thread === thread) return;
++    void navigate({
++      to: "/working",
++      search: env !== undefined && thread !== undefined ? { env, thread } : {},
++      replace: true,
++      resetScroll: false,
++    });
++  }, [navigate, search.env, search.thread, openThreadRef?.environmentId, openThreadRef?.threadId]);
 +  const activeDrawerKey = openThreadRef
 +    ? `${openThreadRef.environmentId}:${openThreadRef.threadId}`
 +    : null;
@@ -3279,10 +3363,10 @@ index 0000000000..def5b49318
 +}
 diff --git a/apps/web/src/components/working/WorkingQuickNewThread.tsx b/apps/web/src/components/working/WorkingQuickNewThread.tsx
 new file mode 100644
-index 0000000000..6a1b3561f3
+index 0000000000..8421a06198
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingQuickNewThread.tsx
-@@ -0,0 +1,200 @@
+@@ -0,0 +1,204 @@
 +import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 +import { scopedProjectKey, scopeProjectRef } from "@t3tools/client-runtime/environment";
 +import { AuthOrchestrationOperateScope, type EnvironmentId } from "@t3tools/contracts";
@@ -3292,7 +3376,7 @@ index 0000000000..6a1b3561f3
 +
 +import { useNewThreadHandler } from "../../hooks/useHandleNewThread";
 +import { useProjects } from "../../state/entities";
-+import { readEnvironmentScope } from "../../state/session";
++import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/session";
 +import { ProjectFavicon } from "../ProjectFavicon";
 +import { Button } from "../ui/button";
 +import { Popover, PopoverPopup, PopoverTrigger } from "../ui/popover";
@@ -3304,10 +3388,10 @@ index 0000000000..6a1b3561f3
 +/** Projects the launcher can start a thread on: those whose connection may operate threads. */
 +export function quickStartProjects<P extends { readonly environmentId: EnvironmentId }>(
 +  projects: ReadonlyArray<P>,
++  canOperate: (environmentId: EnvironmentId) => boolean = (environmentId) =>
++    readEnvironmentScope(environmentId, AuthOrchestrationOperateScope),
 +): Array<P> {
-+  return projects.filter((project) =>
-+    readEnvironmentScope(project.environmentId, AuthOrchestrationOperateScope),
-+  );
++  return projects.filter((project) => canOperate(project.environmentId));
 +}
 +
 +/**
@@ -3338,7 +3422,11 @@ index 0000000000..6a1b3561f3
 +  const [submitting, setSubmitting] = useState(false);
 +  const textareaRef = useRef<HTMLTextAreaElement>(null);
 +
-+  const availableProjects = quickStartProjects(projects);
++  // The session can resolve after the first render, so subscribe rather than read it once.
++  const operableEnvironments = useEnvironmentsWithScope(projects, AuthOrchestrationOperateScope);
++  const availableProjects = quickStartProjects(projects, (environmentId) =>
++    operableEnvironments.has(environmentId),
++  );
 +  const chosenProjectKey = selectedProjectKey ?? defaultProjectKey;
 +  const activeProject =
 +    availableProjects.find(
@@ -4340,10 +4428,10 @@ index 0000000000..443d336a50
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawer.tsx b/apps/web/src/components/working/WorkingThreadDrawer.tsx
 new file mode 100644
-index 0000000000..5acf88d8b9
+index 0000000000..44a13993ce
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawer.tsx
-@@ -0,0 +1,492 @@
+@@ -0,0 +1,564 @@
 +import {
 +  scopedThreadKey,
 +  scopeProjectRef,
@@ -4365,10 +4453,18 @@ index 0000000000..5acf88d8b9
 +  ChevronDownIcon,
 +  GitBranchIcon,
 +  Maximize2Icon,
++  MessageSquareIcon,
++  PanelRightIcon,
 +  RotateCcwIcon,
 +  XIcon,
 +} from "lucide-react";
-+import { type CSSProperties, type MouseEvent as ReactMouseEvent, useEffect, useRef } from "react";
++import {
++  type CSSProperties,
++  type MouseEvent as ReactMouseEvent,
++  useEffect,
++  useRef,
++  useState,
++} from "react";
 +
 +import { ComposerHandleContext } from "../../composerHandleContext";
 +import { contextMenuSourceOf } from "../../contextMenuSource";
@@ -4379,7 +4475,11 @@ index 0000000000..5acf88d8b9
 +import type { SideChatParentPanel, SideChatTriageAction } from "../../lib/sideChatPane";
 +import { cn } from "../../lib/utils";
 +import { setActivePreviewTab } from "../../previewStateStore";
-+import { type RightPanelSurface, useRightPanelStore } from "../../rightPanelStore";
++import {
++  type RightPanelSurface,
++  selectThreadRightPanelState,
++  useRightPanelStore,
++} from "../../rightPanelStore";
 +import { useProject, useProjects, useQuietThreadShell } from "../../state/entities";
 +import { useEnvironmentShellHasSnapshot } from "../../state/shell";
 +import { textDirection } from "../../textDirection";
@@ -4469,6 +4569,29 @@ index 0000000000..5acf88d8b9
 +
 +  const threadKey = scopedThreadKey(threadRef);
 +
++  // The thread's files, browsers and terminals. Opening one from this chat shows the tabs in place
++  // of the chat; each thread starts on its chat, even with tabs left open in the full view.
++  const panelState = useRightPanelStore((state) =>
++    selectThreadRightPanelState(state.byThreadKey, threadRef),
++  );
++  const panelRevision = useRightPanelStore(
++    (state) => state.userActionRevisionByThreadKey[threadKey] ?? 0,
++  );
++  const [panelView, setPanelView] = useState({ threadKey, revision: panelRevision, shown: false });
++  if (panelView.threadKey !== threadKey) {
++    setPanelView({ threadKey, revision: panelRevision, shown: false });
++  } else if (panelView.revision !== panelRevision) {
++    setPanelView({ threadKey, revision: panelRevision, shown: panelState.isOpen });
++  }
++  const tabCount = panelState.surfaces.length;
++  const panelShown =
++    panelView.threadKey === threadKey && panelView.shown && panelState.isOpen && tabCount > 0;
++  const showChat = () => setPanelView({ threadKey, revision: panelRevision, shown: false });
++  const showTabs = () => {
++    setPanelView({ threadKey, revision: panelRevision, shown: true });
++    useRightPanelStore.getState().show(threadRef);
++  };
++
 +  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- focuses the embedded composer on thread switch so Tab autofill and Enter work without extra clicks
 +  useEffect(() => {
 +    if (threadKey.length === 0) return;
@@ -4488,8 +4611,9 @@ index 0000000000..5acf88d8b9
 +  const hostRef = parentRef !== null && sideThreadKindOf(shell) !== null ? parentRef : threadRef;
 +
 +  const openFull = () => onOpenFull(threadRef);
-+  // Mirrors the thread view's tab activation, so a browser tab also becomes the active preview.
-+  const openSurfaceInFullView = (surface: RightPanelSurface) => {
++  // A tab from the strip shows in this pane, on the thread that owns it. Mirrors the thread view's
++  // tab activation, so a browser tab also becomes the active preview.
++  const openSurface = (surface: RightPanelSurface) => {
 +    const store = useRightPanelStore.getState();
 +    store.activateSurface(hostRef, surface.id);
 +    dockFloatingPreviewInPanel(hostRef);
@@ -4497,7 +4621,18 @@ index 0000000000..5acf88d8b9
 +      setActivePreviewTab(hostRef, surface.resourceId);
 +    }
 +    store.show(hostRef);
-+    onOpenFull(hostRef);
++    // A popped-out thread has no pane here, so its tab opens in the full view.
++    if (poppedOut) {
++      onOpenFull(hostRef);
++      return;
++    }
++    const hostKey = scopedThreadKey(hostRef);
++    setPanelView({
++      threadKey: hostKey,
++      revision: useRightPanelStore.getState().userActionRevisionByThreadKey[hostKey] ?? 0,
++      shown: true,
++    });
++    if (hostKey !== threadKey) onSelectThread(hostRef);
 +  };
 +  // The page owns triage for its side chat: the settle shortcut and the thread menu's settle,
 +  // reopen, snooze and wake take the page's path (awaited, guarded, reported).
@@ -4509,6 +4644,7 @@ index 0000000000..5acf88d8b9
 +    openToolDiff: openFull,
 +    runShellCommand: openFull,
 +    openThread: onSelectThread,
++    showsOwnPanel: panelShown,
 +    toggleSettled,
 +    wakeThread: () => {
 +      if (shell) onWake(shell);
@@ -4700,6 +4836,29 @@ index 0000000000..5acf88d8b9
 +        </div>
 +
 +        <div className="flex shrink-0 items-center gap-0.5">
++          {panelShown ? (
++            <Button type="button" variant="secondary" size="xs" className="me-1" onClick={showChat}>
++              <MessageSquareIcon aria-hidden />
++              <T>Back to chat</T>
++            </Button>
++          ) : tabCount > 0 && shell !== null && !poppedOut ? (
++            <SharedTooltipTrigger
++              render={
++                <Button
++                  type="button"
++                  variant="ghost-muted"
++                  size="xs"
++                  aria-label={gt`Show tabs`}
++                  onClick={showTabs}
++                />
++              }
++              label={gt`Show this thread's files, browser and terminal tabs`}
++              side="bottom"
++            >
++              <PanelRightIcon aria-hidden />
++              <span className="tabular-nums">{tabCount}</span>
++            </SharedTooltipTrigger>
++          ) : null}
 +          {hasNextAttention ? (
 +            <SharedTooltipTrigger
 +              render={
@@ -4792,12 +4951,13 @@ index 0000000000..5acf88d8b9
 +        </div>
 +      </header>
 +
-+      {shell ? (
++      {/* Shown tabs bring the panel's own tab bar. */}
++      {shell && !panelShown ? (
 +        <WorkingThreadDrawerTabs
 +          hostRef={hostRef}
 +          activeRef={threadRef}
 +          onSelectThread={onSelectThread}
-+          onOpenSurfaceInFullView={openSurfaceInFullView}
++          onOpenSurface={openSurface}
 +        />
 +      ) : null}
 +
@@ -4838,10 +4998,10 @@ index 0000000000..5acf88d8b9
 +}
 diff --git a/apps/web/src/components/working/WorkingThreadDrawerTabs.tsx b/apps/web/src/components/working/WorkingThreadDrawerTabs.tsx
 new file mode 100644
-index 0000000000..2c5f0fa76f
+index 0000000000..b25421fdae
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingThreadDrawerTabs.tsx
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,207 @@
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import { formatSubagentDisplayTitle } from "@t3tools/client-runtime/state/subagent-display";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -4867,19 +5027,19 @@ index 0000000000..2c5f0fa76f
 +
 +/**
 + * The tabs open beside `hostRef` in its full thread view, shown above the side chat in T3 Code's
-+ * right-panel tab style. The host chat and its side chats and subagents open here; any other
-+ * surface (diff, files, terminal, browser, pull request) opens the full view on that tab.
++ * right-panel tab style. The host chat and its side chats and subagents open as the chat; any other
++ * surface (diff, files, terminal, browser, pull request) takes the chat's place in the pane.
 + */
 +export function WorkingThreadDrawerTabs({
 +  hostRef,
 +  activeRef,
 +  onSelectThread,
-+  onOpenSurfaceInFullView,
++  onOpenSurface,
 +}: {
 +  readonly hostRef: ScopedThreadRef;
 +  readonly activeRef: ScopedThreadRef;
 +  readonly onSelectThread: (threadRef: ScopedThreadRef) => void;
-+  readonly onOpenSurfaceInFullView: (surface: RightPanelSurface) => void;
++  readonly onOpenSurface: (surface: RightPanelSurface) => void;
 +}) {
 +  const gt = useGT();
 +  const messages = useMessages();
@@ -4923,7 +5083,6 @@ index 0000000000..2c5f0fa76f
 +                key={surface.id}
 +                active={false}
 +                title={surfaceTitle(surface, previewState.sessions, NO_TERMINAL_LABELS, messages)}
-+                tooltip={gt`Open in full view`}
 +                icon={
 +                  <DrawerSurfaceIcon
 +                    surface={surface}
@@ -4933,7 +5092,7 @@ index 0000000000..2c5f0fa76f
 +                    desktopByTabId={previewState.desktopByTabId}
 +                  />
 +                }
-+                onClick={() => onOpenSurfaceInFullView(surface)}
++                onClick={() => onOpenSurface(surface)}
 +              />
 +            ),
 +          )}
@@ -4994,7 +5153,6 @@ index 0000000000..2c5f0fa76f
 +    <DrawerTab
 +      active={active}
 +      title={title}
-+      tooltip={title}
 +      icon={
 +        <SurfaceIcon
 +          surface={surface}
@@ -5019,7 +5177,8 @@ index 0000000000..2c5f0fa76f
 +}: {
 +  readonly active: boolean;
 +  readonly title: string;
-+  readonly tooltip: string;
++  /** Defaults to the title, which the tab may truncate. */
++  readonly tooltip?: string;
 +  readonly icon: ReactNode;
 +  readonly onClick: () => void;
 +}) {
@@ -5038,7 +5197,7 @@ index 0000000000..2c5f0fa76f
 +          )}
 +        />
 +      }
-+      label={tooltip === title ? <span dir={textDirection(title)}>{title}</span> : tooltip}
++      label={tooltip ?? <span dir={textDirection(title)}>{title}</span>}
 +      side="bottom"
 +    >
 +      <span aria-hidden className="relative flex size-3.5 shrink-0 items-center justify-center">
@@ -7694,14 +7853,14 @@ index 0000000000..866fe92855
 +}
 diff --git a/apps/web/src/components/working/summaryRequest.test.ts b/apps/web/src/components/working/summaryRequest.test.ts
 new file mode 100644
-index 0000000000..58a12bfcee
+index 0000000000..718c343db8
 --- /dev/null
 +++ b/apps/web/src/components/working/summaryRequest.test.ts
 @@ -0,0 +1,264 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
++import { mSource } from "gt-react";
 +import { afterEach, describe, expect, it, vi } from "vite-plus/test";
 +import { writeLocalStorageValue } from "../../hooks/useLocalStorage";
-+import { m } from "../../i18n/messages";
 +import { makeThreadFixture } from "../../test-fixtures";
 +import type { SummarySource } from "./summaryCard";
 +import type { HelperClient, HelperUpdate } from "./summaryEngine";
@@ -7861,7 +8020,7 @@ index 0000000000..58a12bfcee
 +});
 +
 +describe("why there is no summary", () => {
-+  const text = (note: SummaryNote | undefined) => (note ? noteText(note, m) : "");
++  const text = (note: SummaryNote | undefined) => (note ? noteText(note, mSource) : "");
 +  const warnings = () => vi.spyOn(console, "warn").mockImplementation(() => {});
 +  async function failed(update: HelperUpdate) {
 +    warnings();
@@ -8593,15 +8752,15 @@ index 0000000000..dc2eadcd3d
 +}
 diff --git a/apps/web/src/components/working/workingOverview.logic.test.ts b/apps/web/src/components/working/workingOverview.logic.test.ts
 new file mode 100644
-index 0000000000..311ee7de9d
+index 0000000000..04f8f51655
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.test.ts
-@@ -0,0 +1,2166 @@
+@@ -0,0 +1,2305 @@
 +import { EnvironmentId, ProjectId, ProviderInstanceId, RunId, ThreadId } from "@t3tools/contracts";
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
++import { mSource } from "gt-react";
 +import { describe, expect, it } from "vite-plus/test";
 +
-+import { m } from "../../i18n/messages";
 +import { makeStreamingTimelineFixture, makeThreadFixture } from "../../test-fixtures";
 +import {
 +  allocateWorkingLiveSlots,
@@ -8628,6 +8787,7 @@ index 0000000000..311ee7de9d
 +  extractLiveThreadDetail,
 +  filterWorkingOverviewByFocus,
 +  findNextAttentionEntry,
++  isWorkingDrawerListed,
 +  groupEntriesByProject,
 +  groupWorkingOverviewThreads,
 +  inboxEntryRank,
@@ -9102,6 +9262,80 @@ index 0000000000..311ee7de9d
 +  });
 +});
 +
++describe("threads waiting on work only the user can finish", () => {
++  const signInTask = {
++    kind: "background_task" as const,
++    taskId: "task-sign-in",
++    taskType: "command" as const,
++    description: "Sign in to the registry",
++    needsUserAction: true as const,
++  };
++  const group = (threads: ReadonlyArray<ReturnType<typeof thread>>) =>
++    groupWorkingOverviewThreads({
++      threads,
++      delegatedUnderParent: new Set(),
++      disconnectedEnvironmentIds: new Set(),
++      lastVisitedAt: () => "2026-03-09T11:00:00.000Z",
++      nowMs: NOW_MS,
++    });
++  const needsYou = (id: string, overrides: Parameters<typeof thread>[1] = {}) =>
++    thread(id, {
++      runtime: runtime("running"),
++      hasPendingUserInput: true,
++      pendingBackgroundTasks: [signInTask],
++      ...overrides,
++    });
++
++  it("ranks and counts Needs you like any other request for input", () => {
++    const sections = group([
++      thread("seen-done", { runtime: runtime("idle"), latestRun: completedRun }),
++      needsYou("sign-in"),
++    ]);
++
++    expect(sections.inbox.map((entry) => [entry.thread.id, entry.status.label])).toEqual([
++      ["sign-in", "Needs you"],
++      ["seen-done", "Completed"],
++    ]);
++    expect(countWorkingAttentionThreads(sections)).toBe(1);
++    expect(
++      filterWorkingOverviewByFocus(sections, "attention").inbox.map((entry) => entry.thread.id),
++    ).toEqual(["sign-in"]);
++    expect(findNextAttentionEntry(sections, null)?.thread.id).toBe("sign-in");
++  });
++
++  it("surfaces a subagent that needs the user on its parent", () => {
++    const parent = thread("parent", { runtime: runtime("running") });
++    const sections = group([
++      parent,
++      needsYou("child", {
++        lineage: {
++          parentThreadId: parent.id,
++          relationshipToParent: "subagent",
++          rootThreadId: parent.id,
++        },
++      }),
++    ]);
++
++    expect(countWorkingAttentionThreads(sections)).toBe(1);
++    // The row is the parent's; Next opens the subagent that is asking.
++    const next = findNextAttentionEntry(sections, null);
++    expect([next?.entry.thread.id, next?.thread.id]).toEqual(["parent", "child"]);
++  });
++
++  it("still counts its checkout as in use", () => {
++    const sections = group([needsYou("sign-in"), thread("busy", { runtime: runtime("running") })]);
++    const key = `${sections.inbox[0]!.thread.environmentId}:${sections.inbox[0]!.thread.projectId}`;
++
++    expect(
++      detectWorkingCheckoutCollisions({
++        sections,
++        projectWorkspaceRoots: new Map([[key, "/repo"]]),
++        projectNames: new Map(),
++      })[0]?.entries.map((entry) => entry.thread.id),
++    ).toEqual(["sign-in", "busy"]);
++  });
++});
++
 +describe("extractLiveThreadDetail & detectWorkingCheckoutCollisions", () => {
 +  const item = (ordinal: number, fields: Record<string, unknown>) =>
 +    ({ ordinal, ...fields }) as never;
@@ -9121,7 +9355,7 @@ index 0000000000..311ee7de9d
 +          plans: [],
 +        },
 +        "Pending Approval",
-+        m,
++        mSource,
 +      ),
 +    ).toEqual({ text: "Approve: Run db migration", isLiveActivity: false });
 +
@@ -9138,7 +9372,7 @@ index 0000000000..311ee7de9d
 +          plans: [],
 +        },
 +        "Working",
-+        m,
++        mSource,
 +      ),
 +    ).toEqual({
 +      text: "Running: vp test run workingOverview.logic.test.ts",
@@ -9158,7 +9392,7 @@ index 0000000000..311ee7de9d
 +          ],
 +        },
 +        "Plan Ready",
-+        m,
++        mSource,
 +      ),
 +    ).toEqual({ text: "Plan ready: Roll out token cache", isLiveActivity: false });
 +  });
@@ -9467,6 +9701,7 @@ index 0000000000..311ee7de9d
 +    actionPending: false,
 +    queuedOffline: false,
 +    environmentLive: true,
++    listed: true,
 +  };
 +
 +  it("moves on to a sibling's request once the open child's request is answered", () => {
@@ -9591,6 +9826,7 @@ index 0000000000..311ee7de9d
 +    actionPending: false,
 +    queuedOffline: false,
 +    environmentLive: true,
++    listed: true,
 +  };
 +  const parent = thread("parent", { runtime: runtime("idle"), pendingSubagentRequest: "approval" });
 +  const childA = thread("child-a", {
@@ -9739,6 +9975,7 @@ index 0000000000..311ee7de9d
 +    actionPending: false,
 +    queuedOffline: false,
 +    environmentLive: true,
++    listed: true,
 +  };
 +
 +  it("moves on after a recorded settle or snooze even though the thread stays listed", () => {
@@ -10613,7 +10850,7 @@ index 0000000000..311ee7de9d
 +      describeHomeActivity(
 +        { turnItems: items.map((item, ordinal) => ({ ordinal, ...item }) as never) },
 +        "Working",
-+        m,
++        mSource,
 +      ).text;
 +    const command = { type: "command_execution", status: "running", input: "S=/tmp/x ardia co" };
 +    expect(describeActivity(command)).toBe("Running a command");
@@ -10763,12 +11000,73 @@ index 0000000000..311ee7de9d
 +    ).toEqual({ line: "Shipped", steps: [] });
 +  });
 +});
++
++describe("a side chat opened on an inbox thread", () => {
++  const group = (
++    threads: ReadonlyArray<ReturnType<typeof thread>>,
++    disconnected: ReadonlyArray<string> = [],
++  ) =>
++    groupWorkingOverviewThreads({
++      threads,
++      delegatedUnderParent: new Set(),
++      disconnectedEnvironmentIds: new Set(disconnected),
++      nowMs: NOW_MS,
++      lastVisitedAt: () => undefined,
++    });
++  const done = thread("done", { runtime: runtime("idle"), latestRun: completedRun });
++  const key = `${done.environmentId}:${done.id}`;
++  const triaged = (
++    sections: ReturnType<typeof group>,
++    overrides: Partial<Parameters<typeof isDrawerTriaged>[0]> = {},
++  ) =>
++    isDrawerTriaged({
++      anchorKey: key,
++      openedAsDecision: false,
++      startedInInbox: true,
++      decisionKeys: new Set(),
++      inInbox: sections.inbox.some((entry) => entry.thread.id === done.id),
++      actionPending: false,
++      queuedOffline: false,
++      environmentLive: true,
++      listed: isWorkingDrawerListed(sections, key, key),
++      ...overrides,
++    });
++
++  it("stays while the thread is still in the inbox", () => {
++    expect(triaged(group([done]))).toBe(false);
++  });
++
++  it("moves on once the thread starts working again", () => {
++    expect(triaged(group([{ ...done, runtime: runtime("running") }]))).toBe(true);
++  });
++
++  it("stays while the thread's environment reconnects and its threads are hidden", () => {
++    const hidden = group([done], [done.environmentId]);
++    expect(triaged(hidden)).toBe(false);
++    expect(triaged(hidden, { openedAsDecision: true })).toBe(false);
++  });
++
++  it("moves on once a nested subagent is answered and drops out of every list", () => {
++    const sections = group([done]);
++    const nested = `${done.environmentId}:nested`;
++    expect(isWorkingDrawerListed(sections, nested, key)).toBe(true);
++    expect(
++      triaged(sections, {
++        anchorKey: nested,
++        openedAsDecision: true,
++        listed: isWorkingDrawerListed(sections, nested, key),
++      }),
++    ).toBe(true);
++    const hidden = group([done], [done.environmentId]);
++    expect(isWorkingDrawerListed(hidden, nested, key)).toBe(false);
++  });
++});
 diff --git a/apps/web/src/components/working/workingOverview.logic.ts b/apps/web/src/components/working/workingOverview.logic.ts
 new file mode 100644
-index 0000000000..ca0093c78b
+index 0000000000..7d0e9af33a
 --- /dev/null
 +++ b/apps/web/src/components/working/workingOverview.logic.ts
-@@ -0,0 +1,2013 @@
+@@ -0,0 +1,2056 @@
 +import { threadKey } from "@t3tools/client-runtime/state/entities";
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
 +import {
@@ -10853,6 +11151,7 @@ index 0000000000..ca0093c78b
 +const ATTENTION_LABELS: ReadonlySet<string> = new Set([
 +  "Pending Approval",
 +  "Awaiting Input",
++  "Needs you",
 +  "Guest Request",
 +  "Failed",
 +  "Plan Ready",
@@ -10862,6 +11161,7 @@ index 0000000000..ca0093c78b
 +const CHILD_ATTENTION_LABELS: ReadonlySet<string> = new Set([
 +  "Pending Approval",
 +  "Awaiting Input",
++  "Needs you",
 +  "Plan Ready",
 +]);
 +
@@ -10884,6 +11184,7 @@ index 0000000000..ca0093c78b
 +    case "Pending Approval":
 +      return 6;
 +    case "Awaiting Input":
++    case "Needs you":
 +      return 5;
 +    case "Guest Request":
 +      return 4;
@@ -10954,6 +11255,39 @@ index 0000000000..ca0093c78b
 +  WorkingOverviewSectionId,
 +  ReadonlyArray<WorkingOverviewEntry<T>>
 +>;
++
++/** The row that lists `key`: its own, or the row of the thread it is a child or requester of. */
++export function findWorkingRowThread<
++  T extends Pick<EnvironmentThreadShell, "environmentId" | "id">,
++>(sections: WorkingOverviewSections<T>, key: string): T | null {
++  for (const section of WORKING_OVERVIEW_SECTIONS) {
++    for (const entry of sections[section.id]) {
++      if (
++        workingThreadKey(entry.thread) === key ||
++        entry.children.some((child) => workingThreadKey(child.thread) === key) ||
++        (entry.requesters ?? []).some((requester) => workingThreadKey(requester) === key)
++      ) {
++        return entry.thread;
++      }
++    }
++  }
++  return null;
++}
++
++/**
++ * Whether the drawer's anchor thread, or the row it opened from, is still in some section. When
++ * neither is, nothing has left the inbox or the queue: the environment is reconnecting, as after
++ * the Mac wakes or the window comes back, and the threads return once it does. The row covers a
++ * nested subagent, which no section lists once it is answered.
++ */
++export function isWorkingDrawerListed<
++  T extends Pick<EnvironmentThreadShell, "environmentId" | "id">,
++>(sections: WorkingOverviewSections<T>, anchorKey: string, rowKey: string): boolean {
++  return (
++    findWorkingRowThread(sections, anchorKey) !== null ||
++    findWorkingRowThread(sections, rowKey) !== null
++  );
++}
 +
 +/**
 + * A failed thread opened in the side drawer, with the visit it had before opening. Viewing a
@@ -11553,7 +11887,7 @@ index 0000000000..ca0093c78b
 +    }
 +  }
 +
-+  if (statusLabel === "Awaiting Input") {
++  if (statusLabel === "Awaiting Input" || statusLabel === "Needs you") {
 +    for (const item of ordered) {
 +      if (!ACTIVE_ITEM_STATUSES.has(item.status)) continue;
 +      if (item.type === "user_input_request") {
@@ -11735,7 +12069,11 @@ index 0000000000..ca0093c78b
 +): boolean {
 +  if (section === "working") return true;
 +  if (section === "inbox") {
-+    return entry.status.label === "Pending Approval" || entry.status.label === "Awaiting Input";
++    return (
++      entry.status.label === "Pending Approval" ||
++      entry.status.label === "Awaiting Input" ||
++      entry.status.label === "Needs you"
++    );
 +  }
 +  return false;
 +}
@@ -12088,6 +12426,8 @@ index 0000000000..ca0093c78b
 +  readonly queuedOffline: boolean;
 +  /** The drawer's (and its row's) environment has a live shell; otherwise rows only went dark. */
 +  readonly environmentLive: boolean;
++  /** See `isWorkingDrawerListed`; a drawer that is not listed has not been triaged. */
++  readonly listed: boolean;
 +  /**
 +   * The user settled or snoozed the drawer's thread and the shell now shows it (see
 +   * `isRecordedTriageConfirmed`). Honoured even if the thread stays listed (a completed side chat
@@ -12097,6 +12437,7 @@ index 0000000000..ca0093c78b
 +}): boolean {
 +  if (input.actionPending || input.queuedOffline || !input.environmentLive) return false;
 +  if (input.recordedTriageConfirmed === true) return true;
++  if (!input.listed) return false;
 +  if (input.openedAsDecision) return !input.decisionKeys.has(input.anchorKey);
 +  return input.startedInInbox && !input.inInbox;
 +}
@@ -12911,10 +13252,10 @@ index 0000000000..80de73237a
 +  return useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot);
 +}
 diff --git a/apps/web/src/hooks/useThreadActionMenu.ts b/apps/web/src/hooks/useThreadActionMenu.ts
-index c7766b8ef6..f12ffe69c4 100644
+index 592fdee03f..94fb203b80 100644
 --- a/apps/web/src/hooks/useThreadActionMenu.ts
 +++ b/apps/web/src/hooks/useThreadActionMenu.ts
-@@ -79,6 +79,16 @@ function failureToast(title: string, error: unknown) {
+@@ -78,6 +78,16 @@ function failureToast(title: string, error: unknown, m: M) {
    );
  }
  
@@ -12931,7 +13272,7 @@ index c7766b8ef6..f12ffe69c4 100644
  export function useThreadActionMenu(input: {
    readonly threadRef: ScopedThreadRef | null;
    readonly projectCwd: string | null;
-@@ -88,8 +98,14 @@ export function useThreadActionMenu(input: {
+@@ -87,9 +97,15 @@ export function useThreadActionMenu(input: {
    readonly canShareWithGuest: boolean;
    /** Only where the menu belongs to the open thread, which is what the shortcuts act on. */
    readonly shortcutLabel?: ThreadActionMenuState["shortcutLabel"];
@@ -12941,12 +13282,13 @@ index c7766b8ef6..f12ffe69c4 100644
 +   */
 +  readonly triageActions?: ThreadMenuTriageActions | undefined;
  }) {
+   const m = useMessages();
    const { threadRef, projectCwd, onStartRename, onFind, canShareWithGuest, shortcutLabel } = input;
 +  const { triageActions } = input;
    const router = useRouter();
-   const projects = useProjects();
    const primaryEnvironmentId = usePrimaryEnvironmentId();
-@@ -143,10 +159,11 @@ export function useThreadActionMenu(input: {
+   const projectGroupingSettings = useClientSettings(selectProjectGroupingSettings);
+@@ -137,10 +153,11 @@ export function useThreadActionMenu(input: {
      if (!thread) return null;
      const now = new Date();
      const configLoaded = readEnvironmentServerConfigLoaded(threadRef.environmentId);
@@ -12960,9 +13302,9 @@ index c7766b8ef6..f12ffe69c4 100644
        pinning: configLoaded,
        titleRegeneration: configLoaded,
      };
-@@ -210,7 +227,12 @@ export function useThreadActionMenu(input: {
-                 timestampFormat,
+@@ -209,7 +226,12 @@ export function useThreadActionMenu(input: {
                  threadRef.environmentId,
+                 m,
                );
 -        if (!preset || snoozeAndAdvance(threadRef, preset)) return;
 +        if (!preset) return;
@@ -12973,8 +13315,8 @@ index c7766b8ef6..f12ffe69c4 100644
 +        if (snoozeAndAdvance(threadRef, preset)) return;
          const result = await snoozeThread(threadRef, preset.snoozedUntil);
          if (result._tag === "Failure" && !isAtomCommandInterrupted(result)) {
-           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result));
-@@ -285,15 +307,27 @@ export function useThreadActionMenu(input: {
+           failureToast(m(msg("Failed to snooze thread")), squashAtomCommandFailure(result), m);
+@@ -290,15 +312,27 @@ export function useThreadActionMenu(input: {
            return;
          }
          case "settle":
@@ -13003,10 +13345,10 @@ index c7766b8ef6..f12ffe69c4 100644
            return;
          case "pin":
 diff --git a/apps/web/src/hooks/useThreadActions.ts b/apps/web/src/hooks/useThreadActions.ts
-index 8a9fdbb92e..9ae81feab3 100644
+index 67b11e6045..27673aa754 100644
 --- a/apps/web/src/hooks/useThreadActions.ts
 +++ b/apps/web/src/hooks/useThreadActions.ts
-@@ -1117,6 +1117,8 @@ export function useThreadActions() {
+@@ -1160,6 +1160,8 @@ export function useThreadActions() {
          ),
        );
      }
@@ -13015,21 +13357,21 @@ index 8a9fdbb92e..9ae81feab3 100644
      const action = ThreadUndo.begin("snooze", scopedThreadKey(target));
      const result = await snoozeThreadMutation({
        environmentId: target.environmentId,
-@@ -1129,7 +1131,8 @@ export function useThreadActions() {
+@@ -1172,7 +1174,8 @@ export function useThreadActions() {
      showThreadUndoNotice({
        action: "Snoozed",
        claim: action,
 -      undo: () => runUndoPlan(target, ThreadUndo.planThreadUndo("snooze")),
 +      // Planned when Undo runs, so an earlier wake time that has since passed wakes the thread instead.
 +      undo: () => runUndoPlan(target, ThreadUndo.planThreadUndo("snooze", previousThread)),
-       failureTitle: m(msg("Failed to wake thread")),
+       failureTitle: msg("Failed to wake thread"),
      });
      return result;
 diff --git a/apps/web/src/hooks/useThreadActions.undo.test.ts b/apps/web/src/hooks/useThreadActions.undo.test.ts
-index 751279977c..f55c4b2feb 100644
+index 54d6d7db5c..c54dcfa8ba 100644
 --- a/apps/web/src/hooks/useThreadActions.undo.test.ts
 +++ b/apps/web/src/hooks/useThreadActions.undo.test.ts
-@@ -286,4 +286,31 @@ describe("settle and snooze Undo", () => {
+@@ -290,4 +290,31 @@ describe("settle and snooze Undo", () => {
        input: { threadId: target.threadId, reason: "user" },
      });
    });
@@ -13062,15 +13404,20 @@ index 751279977c..f55c4b2feb 100644
 +  });
  });
 diff --git a/apps/web/src/lib/sideChatPane.ts b/apps/web/src/lib/sideChatPane.ts
-index 27bcd986a8..3bb49b117f 100644
+index 27bcd986a8..9e3ecdac64 100644
 --- a/apps/web/src/lib/sideChatPane.ts
 +++ b/apps/web/src/lib/sideChatPane.ts
-@@ -34,8 +34,19 @@ export interface SideChatParentPanel {
+@@ -34,8 +34,24 @@ export interface SideChatParentPanel {
    readonly hostRef: ScopedThreadRef;
    readonly openToolDiff: (target: ToolCallDiffTarget) => void;
    readonly runShellCommand: (command: string) => void;
 +  /** Optional handler for related threads/subagents when the host is not a full thread route. */
 +  readonly openThread?: (threadRef: ScopedThreadRef) => void;
++  /**
++   * For a host with no panel of its own, as in Working overview's side chat: when set, the
++   * thread's open tabs fill the pane in place of the chat.
++   */
++  readonly showsOwnPanel?: boolean;
 +  /** Optional handler for the settle shortcut (settle or reopen) when the host owns triage. */
 +  readonly toggleSettled?: (threadRef: ScopedThreadRef) => void;
 +  /** Optional handler for the status line's Wake when the host owns triage. */
@@ -13299,15 +13646,27 @@ index 0000000000..e9966e0bb5
 +});
 diff --git a/apps/web/src/routes/_chat.working.tsx b/apps/web/src/routes/_chat.working.tsx
 new file mode 100644
-index 0000000000..e057ec3c7f
+index 0000000000..2495b4149d
 --- /dev/null
 +++ b/apps/web/src/routes/_chat.working.tsx
-@@ -0,0 +1,7 @@
+@@ -0,0 +1,19 @@
 +import { createFileRoute } from "@tanstack/react-router";
 +
-+import { WorkingOverviewPage } from "../components/working/WorkingOverviewPage";
++import {
++  WorkingOverviewPage,
++  type WorkingOverviewSearch,
++} from "../components/working/WorkingOverviewPage";
++
++const readParam = (value: unknown) =>
++  typeof value === "string" && value.trim() ? value : undefined;
 +
 +export const Route = createFileRoute("/_chat/working")({
++  // The open side chat lives in the URL, so Back from its full view reopens it.
++  validateSearch: (raw: Record<string, unknown>): WorkingOverviewSearch => {
++    const env = readParam(raw.env);
++    const thread = readParam(raw.thread);
++    return env !== undefined && thread !== undefined ? { env, thread } : {};
++  },
 +  component: WorkingOverviewPage,
 +});
 diff --git a/apps/web/src/state/sidebarProviderEntries.ts b/apps/web/src/state/sidebarProviderEntries.ts
@@ -13372,18 +13731,18 @@ index 0000000000..fb0da83cae
 +  return !changed && previous !== null ? previous : next;
 +}).pipe(Atom.withLabel("sidebar-provider-entries"));
 diff --git a/apps/web/src/state/threads.ts b/apps/web/src/state/threads.ts
-index 512759e20b..4c5eb589a3 100644
+index 3b2fc95f92..57cda260e9 100644
 --- a/apps/web/src/state/threads.ts
 +++ b/apps/web/src/state/threads.ts
-@@ -19,6 +19,7 @@ import type { EnvironmentId, OrchestrationV2ThreadShell, ThreadId } from "@t3too
- import * as Option from "effect/Option";
- import { AsyncResult, Atom } from "effect/reactivity";
+@@ -23,6 +23,7 @@ import * as Option from "effect/Option";
+ import { AsyncResult, Atom, AtomRegistry } from "effect/reactivity";
+ import * as Stream from "effect/Stream";
  
 +import { isSummaryHelper } from "../components/working/summaryHelper";
  import { environmentCatalog } from "../connection/catalog";
  import { isDesktopLocalConnectionTarget } from "../connection/desktopLocal";
  import { connectionAtomRuntime } from "../connection/runtime";
-@@ -48,7 +49,17 @@ export const environmentThreadDetails = createEnvironmentThreadDetailAtoms(
+@@ -83,7 +84,17 @@ export const startComposerTurn: typeof threadEnvironment.startTurn = {
  export const environmentThreadShells = createEnvironmentThreadShellAtoms({
    catalogValueAtom: environmentCatalog.catalogValueAtom,
    connectionPhaseAtom: environmentPresentations.connectionPhaseAtom,
