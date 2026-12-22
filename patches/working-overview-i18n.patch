@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 091ca4ad5d..1b96f476fe 100644
+index 091ca4ad5d..4a03e4163d 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -57,6 +57,7 @@ index 091ca4ad5d..1b96f476fe 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -345,10 +346,10 @@ index 091ca4ad5d..1b96f476fe 100644
    "86e2b95d33827ca8": "Spracheinstellungen",
    "fb3692e31c480e22": "Audio aufnehmen",
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1fd34bbe89..44afae2928 100644
+index 1fd34bbe89..d3ae9f3ec4 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -403,6 +404,7 @@ index 1fd34bbe89..44afae2928 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -691,10 +693,10 @@ index 1fd34bbe89..44afae2928 100644
    "86e2b95d33827ca8": "Voice settings",
    "fb3692e31c480e22": "Record audio",
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97312079..d7b95ddf56 100644
+index 6b97312079..fa44d8bfc4 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -749,6 +751,7 @@ index 6b97312079..d7b95ddf56 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -1037,10 +1040,10 @@ index 6b97312079..d7b95ddf56 100644
    "86e2b95d33827ca8": "Ajustes de voz",
    "fb3692e31c480e22": "Grabar audio",
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 999d7cb5b5..24176aa0cd 100644
+index 999d7cb5b5..af4b04d856 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1095,6 +1098,7 @@ index 999d7cb5b5..24176aa0cd 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -1383,10 +1387,10 @@ index 999d7cb5b5..24176aa0cd 100644
    "86e2b95d33827ca8": "Paramètres vocaux",
    "fb3692e31c480e22": "Enregistrer un son",
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8f7e171f89..59e8ffe6fa 100644
+index 8f7e171f89..feddf11888 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1441,6 +1445,7 @@ index 8f7e171f89..59e8ffe6fa 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -1729,10 +1734,10 @@ index 8f7e171f89..59e8ffe6fa 100644
    "86e2b95d33827ca8": "音声設定",
    "fb3692e31c480e22": "録音する",
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9ffcc827e..4d73752ad6 100644
+index b9ffcc827e..ec42c64fde 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1787,6 +1792,7 @@ index b9ffcc827e..4d73752ad6 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -2075,10 +2081,10 @@ index b9ffcc827e..4d73752ad6 100644
    "86e2b95d33827ca8": "음성 설정",
    "fb3692e31c480e22": "오디오 녹음",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fdc32c617..811e7e1e6d 100644
+index 5fdc32c617..2ab456e6ca 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2133,6 +2139,7 @@ index 5fdc32c617..811e7e1e6d 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -2421,10 +2428,10 @@ index 5fdc32c617..811e7e1e6d 100644
    "86e2b95d33827ca8": "Ustawienia głosu",
    "fb3692e31c480e22": "Nagraj dźwięk",
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 83e4a42160..add395c062 100644
+index 83e4a42160..371d218845 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2479,6 +2486,7 @@ index 83e4a42160..add395c062 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -2767,10 +2775,10 @@ index 83e4a42160..add395c062 100644
    "86e2b95d33827ca8": "Configurações de voz",
    "fb3692e31c480e22": "Gravar áudio",
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index e99bc9f7d3..a5c42f7f1d 100644
+index e99bc9f7d3..36a9b7cc7b 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2825,6 +2833,7 @@ index e99bc9f7d3..a5c42f7f1d 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -3113,10 +3122,10 @@ index e99bc9f7d3..a5c42f7f1d 100644
    "86e2b95d33827ca8": "Настройки голоса",
    "fb3692e31c480e22": "Записать аудио",
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 13fac5663b..83653383b6 100644
+index 13fac5663b..f117d8a018 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3171,6 +3180,7 @@ index 13fac5663b..83653383b6 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],
@@ -3459,10 +3469,10 @@ index 13fac5663b..83653383b6 100644
    "86e2b95d33827ca8": "Röstinställningar",
    "fb3692e31c480e22": "Spela in ljud",
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 57c66034d0..44c70459f9 100644
+index 57c66034d0..69f497be58 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -1,4 +1,341 @@
+@@ -1,4 +1,342 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3517,6 +3527,7 @@ index 57c66034d0..44c70459f9 100644
 +  "1d8d992f311ad550": "Agent activity",
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
++  "61e742a71530b41f": "handled",
 +  "9be4e06860a073e2": "Inferred",
 +  "c1f7b6d4df1a45a7": ["Reopen to-do: ", ["title"]],
 +  "b0ebcfba068f7a47": ["Mark done: ", ["title"]],

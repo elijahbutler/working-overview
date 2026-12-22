@@ -977,10 +977,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..81b6eb585e
+index 0000000000..5ca19e94b5
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,737 @@
+@@ -0,0 +1,739 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -1440,8 +1440,10 @@ index 0000000000..81b6eb585e
 +      title={title}
 +      facts={facts}
 +      aside={
-+        row.kind === "task" && row.task.stale ? (
++        row.kind !== "task" ? null : row.task.stale ? (
 +          <span className="text-muted-foreground">{gt`stale`}</span>
++        ) : row.task.handledAtMs != null && row.task.status !== "completed" ? (
++          <span className="text-muted-foreground">{gt`handled`}</span>
 +        ) : null
 +      }
 +      age={row.atMs ? ago(row.atMs) : null}
@@ -1720,10 +1722,10 @@ index 0000000000..81b6eb585e
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..393e0ceaed
+index 0000000000..bcc4e83de1
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1878 @@
+@@ -0,0 +1,1882 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -1849,9 +1851,9 @@ index 0000000000..393e0ceaed
 +import { WorkingHome, type WorkingHomeSectionId } from "./WorkingHome";
 +import { buildWorkingActionList, type WorkingTodoRow } from "./workingActionList";
 +import {
-+  clearTodoOverride,
++  clearTodoOverrides,
 +  NO_TODO_OVERRIDES,
-+  setTodoOverride,
++  setTodoOverrides as overrideTodoTasks,
 +  TODO_OVERRIDES_KEY,
 +  TodoOverrides,
 +  type TodoOverrideKind,
@@ -1861,6 +1863,7 @@ index 0000000000..393e0ceaed
 +  buildWorkingTaskList,
 +  workingHomeQueueSections,
 +  workingReportCandidates,
++  workingRowTasks,
 +} from "./workingTaskList";
 +import { workingTaskPrompt } from "./workingTaskPrompt";
 +import type { WorkingTaskGroupId } from "./workingTasks";
@@ -2644,10 +2647,13 @@ index 0000000000..393e0ceaed
 +    return selected === -1 ? navigableEntries.findIndex(isActive) : selected;
 +  };
 +
-+  const forgetTodo = (key: string) => {
++  /** A row's keys: its own, then those of the to-dos folded into it. */
++  const todoKeys = (row: WorkingTodoRow) => workingRowTasks(row).map((task) => task.key);
++  const forgetTodo = (row: WorkingTodoRow) => {
++    const { key } = row;
 +    setCheckedTodos((current) => {
 +      const next = new Set(current);
-+      next.delete(key);
++      for (const item of todoKeys(row)) next.delete(item);
 +      return next;
 +    });
 +    const toast = todoToastsRef.current.get(key);
@@ -2655,15 +2661,15 @@ index 0000000000..393e0ceaed
 +    todoToastsRef.current.delete(key);
 +  };
 +  const restoreTodo = (row: WorkingTodoRow) => {
-+    setTodoOverrides((current) => clearTodoOverride(current, row.task));
-+    forgetTodo(row.key);
++    setTodoOverrides((current) => clearTodoOverrides(current, workingRowTasks(row)));
++    forgetTodo(row);
 +  };
 +  /** A local note only: nothing is sent, approved or settled. */
 +  const overrideTodo = (row: WorkingTodoRow, kind: TodoOverrideKind) => {
-+    forgetTodo(row.key);
-+    setTodoOverrides((current) => setTodoOverride(current, row.task, kind));
++    forgetTodo(row);
++    setTodoOverrides((current) => overrideTodoTasks(current, workingRowTasks(row), kind));
 +    if (kind === "done") {
-+      setCheckedTodos((current) => new Set(current).add(row.key));
++      setCheckedTodos((current) => new Set([...current, ...todoKeys(row)]));
 +    } else if (effectiveSelectedKey === row.key) {
 +      // The row leaves, so selection moves on to keep the keyboard's place.
 +      const index = navigableEntries.findIndex((item) => item.key === row.key);
@@ -10081,10 +10087,10 @@ index 0000000000..6484f99042
 +}
 diff --git a/apps/web/src/components/working/workingActionList.test.ts b/apps/web/src/components/working/workingActionList.test.ts
 new file mode 100644
-index 0000000000..c80bd3ca1c
+index 0000000000..be882e071e
 --- /dev/null
 +++ b/apps/web/src/components/working/workingActionList.test.ts
-@@ -0,0 +1,442 @@
+@@ -0,0 +1,445 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -10385,11 +10391,14 @@ index 0000000000..c80bd3ca1c
 +  });
 +
 +  it("folds away to-dos no report has touched for seven days", () => {
++    // One thread each: a thread's later report drops what it no longer lists.
++    const first = finished("first");
++    const second = finished("second");
 +    const { actions } = list(
-+      [source],
++      [source, first, second],
 +      [
-+        report(source, [entry("old")], "2026-03-02T11:00:00.000Z"),
-+        report(source, [entry("recent")], "2026-03-02T13:00:00.000Z"),
++        report(first, [entry("old")], "2026-03-02T11:00:00.000Z"),
++        report(second, [entry("recent")], "2026-03-02T13:00:00.000Z"),
 +        report(source, [entry("revived")], "2026-02-01T00:00:00.000Z"),
 +        report(source, [entry("revived")]),
 +      ],
@@ -10529,15 +10538,16 @@ index 0000000000..c80bd3ca1c
 +});
 diff --git a/apps/web/src/components/working/workingActionList.ts b/apps/web/src/components/working/workingActionList.ts
 new file mode 100644
-index 0000000000..d7a0354719
+index 0000000000..99368b155c
 --- /dev/null
 +++ b/apps/web/src/components/working/workingActionList.ts
-@@ -0,0 +1,207 @@
+@@ -0,0 +1,250 @@
 +/**
 + * What Home asks of the owner, in three sections: live requests from the decision queue, the
 + * to-dos agents reported for the owner, and finished work that is ready to review. Pure.
 + */
 +import type { EnvironmentThreadShell } from "@t3tools/client-runtime/state/models";
++import { effectiveSnoozed } from "@t3tools/client-runtime/state/thread-settled";
 +
 +import {
 +  classifyWorkingRowNews,
@@ -10550,13 +10560,14 @@ index 0000000000..d7a0354719
 +  type WorkingPullRequest,
 +} from "./workingOverview.logic";
 +import {
++  foldHomeTasks,
 +  workingProjectKeys,
 +  workingRowPullRequestKeys,
 +  type WorkingTaskRow,
 +} from "./workingTaskList";
 +import {
-+  foldWorkingTasks,
 +  workingPullRequestKey,
++  workingPullRequestLinks,
 +  workingTaskGroup,
 +  type WorkingRunReport,
 +  type WorkingTask,
@@ -10571,7 +10582,10 @@ index 0000000000..d7a0354719
 +export interface WorkingActionList {
 +  /** Live requests, in the queue's order. */
 +  readonly now: ReadonlyArray<Extract<WorkingTaskRow, { kind: "decision" }>>;
-+  /** Open `decision-needed` and `blocked` reports, newest first. */
++  /**
++   * `decision-needed` and `blocked` reports still open in a live thread's latest report, newest
++   * first, one per pull request.
++   */
 +  readonly todos: ReadonlyArray<WorkingTodoRow>;
 +  /** To-dos no report has touched for seven days. */
 +  readonly older: ReadonlyArray<WorkingTodoRow>;
@@ -10582,6 +10596,29 @@ index 0000000000..d7a0354719
 +/** Nothing waits on the owner, so Home says so. */
 +export const isWorkingActionListEmpty = ({ now, todos, older, review }: WorkingActionList) =>
 +  now.length + todos.length + older.length + review.length === 0;
++
++/**
++ * One row per pull request in a project: a to-do naming a pull request a newer row names folds
++ * into that row. `rows` are newest first; checked rows fold only among themselves.
++ */
++function foldByPullRequest(rows: ReadonlyArray<WorkingTodoRow>): WorkingTodoRow[] {
++  const folded: WorkingTodoRow[] = [];
++  const rowOf = new Map<string, number>();
++  for (const row of rows) {
++    const keys = workingPullRequestLinks(row.task.links).map((link) =>
++      JSON.stringify([row.projectKey, row.checked, workingPullRequestKey(link.url)]),
++    );
++    const index = keys.map((key) => rowOf.get(key)).find((found) => found !== undefined);
++    const into = index === undefined ? undefined : folded[index];
++    if (index === undefined || into === undefined) {
++      for (const key of keys) rowOf.set(key, folded.length);
++      folded.push(row);
++    } else {
++      folded[index] = { ...into, aliases: [...(into.aliases ?? []), row.task] };
++    }
++  }
++  return folded;
++}
 +
 +const isTodo = (task: WorkingTask) => {
 +  const group = workingTaskGroup(task);
@@ -10651,10 +10688,12 @@ index 0000000000..d7a0354719
 +  };
 +
 +  // The newest report's thread decides: archiving it puts its to-do away.
-+  const tasks = foldWorkingTasks(input.reports, projectKeyOf, input.nowMs).filter((task) => {
-+    const newest = sourceKeys(task)[0];
-+    return isTodo(task) && !(newest !== undefined && byKey.get(newest)?.archivedAt != null);
-+  });
++  const tasks = foldHomeTasks(input.reports, input.threads, projectKeyOf, input.nowMs).filter(
++    (task) => {
++      const newest = sourceKeys(task)[0];
++      return isTodo(task) && !(newest !== undefined && byKey.get(newest)?.archivedAt != null);
++    },
++  );
 +  const open = tasks.filter((task) => todoOverride(input.overrides, task) === null);
 +
 +  const annotating = new Set<string>();
@@ -10676,16 +10715,25 @@ index 0000000000..d7a0354719
 +    };
 +  });
 +
-+  const todos: WorkingTodoRow[] = [];
-+  const older: WorkingTodoRow[] = [];
++  const nowIso = new Date(input.nowMs).toISOString();
++  // A to-do waits while every thread that reported it is archived, settled, snoozed or out of reach.
++  const live = (key: string) => {
++    const thread = openable(key);
++    return thread &&
++      thread.settledOverride !== "settled" &&
++      !effectiveSnoozed(thread, { now: nowIso })
++      ? thread
++      : undefined;
++  };
++  const rows: WorkingTodoRow[] = [];
 +  for (const task of tasks) {
 +    const checked = todoOverride(input.overrides, task) !== null;
 +    if (annotating.has(task.key) || (checked && !input.checkedKeys.has(task.key))) continue;
 +    const thread = sourceKeys(task)
-+      .map(openable)
++      .map(live)
 +      .find((item) => item !== undefined);
 +    if (!thread) continue;
-+    (input.nowMs - task.updatedAtMs > OLDER_AFTER_MS ? older : todos).push({
++    rows.push({
 +      kind: "task",
 +      task,
 +      entry: null,
@@ -10697,6 +10745,11 @@ index 0000000000..d7a0354719
 +      inferred: false,
 +      pullRequests: [],
 +    });
++  }
++  const todos: WorkingTodoRow[] = [];
++  const older: WorkingTodoRow[] = [];
++  for (const row of foldByPullRequest(rows)) {
++    (input.nowMs - row.atMs > OLDER_AFTER_MS ? older : todos).push(row);
 +  }
 +
 +  // One row per thing: what a request or to-do already shows is not listed again.
@@ -10719,7 +10772,6 @@ index 0000000000..d7a0354719
 +    }));
 +  for (const row of ready) shownThreads.add(workingThreadKey(row.thread));
 +
-+  const nowIso = new Date(input.nowMs).toISOString();
 +  const finished = input.inbox
 +    .filter(({ thread }) => {
 +      const key = workingThreadKey(thread);
@@ -15764,10 +15816,10 @@ index 0000000000..9c49b4102b
 +}
 diff --git a/apps/web/src/components/working/workingTaskList.test.ts b/apps/web/src/components/working/workingTaskList.test.ts
 new file mode 100644
-index 0000000000..5cbdad78a7
+index 0000000000..1e8ebb61db
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.test.ts
-@@ -0,0 +1,411 @@
+@@ -0,0 +1,698 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -15785,9 +15837,17 @@ index 0000000000..5cbdad78a7
 +  workingHomeNote,
 +  workingHomeQueueSections,
 +  workingReportCandidates,
++  workingRowTasks,
 +} from "./workingTaskList";
++import { foldWorkingTasks, isOpenOwnerItem } from "./workingTasks";
 +import type { WorkingReportEntry, WorkingRunReport } from "./workingTasks";
-+import { NO_TODO_OVERRIDES, setTodoOverride, type TodoOverrides } from "./workingTodoOverrides";
++import {
++  clearTodoOverrides,
++  NO_TODO_OVERRIDES,
++  setTodoOverride,
++  setTodoOverrides,
++  type TodoOverrides,
++} from "./workingTodoOverrides";
 +
 +const NOW = Date.parse("2026-03-09T12:00:00.000Z");
 +const completedRun = {
@@ -16040,7 +16100,7 @@ index 0000000000..5cbdad78a7
 +  });
 +
 +  it("hides a to-do's pull request only while the to-do is listed", () => {
-+    const source = snoozedWith(link(1, "open"));
++    const source = { ...done("source", "a"), pullRequests: [link(1, "open")] };
 +    const reports = [
 +      report(source, [
 +        entry("fix", { kind: "blocked", links: ["https://github.com/acme/app/pull/1"] }),
@@ -16179,12 +16239,291 @@ index 0000000000..5cbdad78a7
 +    expect(WORKING_REPORT_THREADS).toBeLessThan(300);
 +  });
 +});
++
++describe("Home to-do selection", () => {
++  const EARLIER = "2026-03-09T09:05:00.000Z";
++  const LATER = "2026-03-09T10:00:00.000Z";
++  const LATEST = "2026-03-09T11:00:00.000Z";
++  const url = (number: number) => `https://github.com/acme/app/pull/${number}`;
++  const pull = (number: number, state: "open" | "merged" | "closed", syncedAt = LATER) => ({
++    host: "github.com",
++    repository: "acme/app",
++    number,
++    url: url(number),
++    source: "manual" as const,
++    linkedAt: EARLIER,
++    stack: null,
++    snapshot: {
++      state,
++      title: `PR ${number}`,
++      headBranch: "topic",
++      baseBranch: "main",
++      isDraft: false,
++      updatedAt: syncedAt,
++      syncedAt,
++    },
++  });
++  const ask = (id: string, ...numbers: number[]) =>
++    entry(id, { kind: "decision-needed", links: numbers.map(url) });
++  const source = (id: string, overrides: Overrides = {}) => ({ ...done(id, "a"), ...overrides });
++  const todoIds = (result: ReturnType<typeof list>) =>
++    result.actions.todos.map((row) => row.task.id);
++  const activityIds = (result: ReturnType<typeof list>) => shape(result.groups).completed ?? [];
++  const settled = { settledOverride: "settled" as const, settledAt: LATEST };
++  const snoozedUntil = (until: string) => ({ snoozedUntil: until, snoozedAt: LATEST });
++
++  it("moves an item its thread's later report omits to activity as handled", () => {
++    const one = source("one");
++    const reports = [
++      report(one, [ask("kept"), ask("dropped")], EARLIER),
++      report(one, [ask("kept")], LATER),
++    ];
++    const result = list([one], reports);
++    expect(todoIds(result)).toEqual(["kept"]);
++    expect(activityIds(result)).toEqual(["dropped"]);
++    expect(result.groups.at(-1)?.rows[0]).toMatchObject({
++      atMs: Date.parse(LATER),
++      task: { status: "open", handledAtMs: Date.parse(LATER), stale: false },
++    });
++  });
++
++  it("drops every item on a later empty report, and takes one back when listed again", () => {
++    const one = source("one");
++    const reports = [report(one, [ask("choose")], EARLIER), report(one, [], LATER)];
++    expect(todoIds(list([one], reports))).toEqual([]);
++    const again = list([one], [...reports, report(one, [ask("choose")], LATEST)]);
++    expect(todoIds(again)).toEqual(["choose"]);
++    expect(activityIds(again)).toEqual([]);
++  });
++
++  it("orders a thread's reports by run completion, not by how they were read", () => {
++    const one = source("one");
++    const reports = [report(one, [], LATER), report(one, [ask("choose")], EARLIER)];
++    expect(todoIds(list([one], reports))).toEqual([]);
++  });
++
++  it("keeps an item one thread omits while another still has it open", () => {
++    const one = source("one");
++    const two = source("two");
++    const reports = [
++      report(one, [ask("shared")], EARLIER),
++      report(two, [ask("shared")], EARLIER),
++      report(one, [], LATER),
++    ];
++    expect(todoIds(list([one, two], reports))).toEqual(["shared"]);
++    expect(todoIds(list([one, two], [...reports, report(two, [], LATEST)]))).toEqual([]);
++  });
++
++  it("still closes on an explicit close, whatever another thread's latest report says", () => {
++    const one = source("one");
++    const two = source("two");
++    const result = list(
++      [one, two],
++      [
++        report(one, [ask("choose")], EARLIER),
++        report(two, [{ ...ask("choose"), status: "completed" }], LATER),
++      ],
++    );
++    expect(todoIds(result)).toEqual([]);
++    expect(activityIds(result)).toEqual(["choose"]);
++  });
++
++  it("completes an item once every pull request it links is merged or closed", () => {
++    const one = source("one", {
++      pullRequests: [pull(1, "merged"), pull(2, "closed"), pull(3, "open"), pull(4, "open")],
++    });
++    const reports = [
++      report(one, [ask("merged", 1), ask("both", 1, 2), ask("part", 1, 3), ask("open", 4)]),
++    ];
++    const result = list([one], reports);
++    expect(todoIds(result).toSorted()).toEqual(["open", "part"]);
++    expect(activityIds(result).toSorted()).toEqual(["both", "merged"]);
++  });
++
++  it("leaves an item alone while a pull request's state is not loaded", () => {
++    const unsynced = { ...pull(2, "merged"), snapshot: null };
++    const one = source("one", { pullRequests: [pull(1, "merged"), unsynced] });
++    const result = list(
++      [one],
++      [
++        report(one, [
++          ask("unsynced", 2),
++          ask("unlinked", 9),
++          ask("half-known", 1, 8),
++          entry("issue", {
++            kind: "blocked",
++            links: ["https://github.com/acme/app/issues/1"],
++          }),
++        ]),
++      ],
++    );
++    expect(todoIds(result).toSorted()).toEqual(["half-known", "issue", "unlinked", "unsynced"]);
++  });
++
++  it("takes a pull request's state from the freshest sync, archived threads included", () => {
++    const one = source("one", { pullRequests: [pull(1, "open", EARLIER)] });
++    const old = source("old", { pullRequests: [pull(1, "merged", LATER)], archivedAt: LATEST });
++    expect(todoIds(list([one, old], [report(one, [ask("merge", 1)])]))).toEqual([]);
++  });
++
++  it("hides an item while every source thread is settled, archived or snoozed", () => {
++    const one = source("one", settled);
++    const two = source("two", snoozedUntil("2026-03-10T00:00:00.000Z"));
++    const reports = [report(one, [ask("shared")]), report(two, [ask("shared")])];
++    const hidden = list([one, two], reports);
++    expect(todoIds(hidden)).toEqual([]);
++    expect(hidden.actions.older).toEqual([]);
++    // Awake again, its thread shows it and is the one the row opens.
++    const woken = { ...two, ...snoozedUntil(EARLIER) };
++    const shown = list([one, woken], reports);
++    expect(shown.actions.todos.map((row) => [row.task.id, row.thread.id])).toEqual([
++      ["shared", "two"],
++    ]);
++  });
++
++  it("does not let a settled thread vouch for itself after its later report", () => {
++    const one = source("one");
++    const two = source("two", settled);
++    const reports = [
++      report(one, [ask("shared")], EARLIER),
++      report(two, [ask("shared")], EARLIER),
++      report(one, [], LATER),
++    ];
++    // Still open in the settled thread's latest report, and the other source is live.
++    expect(todoIds(list([one, two], reports))).toEqual(["shared"]);
++  });
++
++  const rows = (result: ReturnType<typeof list>) =>
++    result.actions.todos.map((row) => workingRowTasks(row).map((task) => task.id));
++  const duplicates = () => {
++    const one = source("one");
++    const two = source("two");
++    return {
++      threads: [one, two],
++      reports: [report(one, [ask("older", 113)], EARLIER), report(two, [ask("newer", 113)], LATER)],
++    };
++  };
++
++  it("folds to-dos about one pull request into the most recent one", () => {
++    const { threads, reports } = duplicates();
++    const result = list(threads, reports);
++    expect(rows(result)).toEqual([["newer", "older"]]);
++    expect(result.actions.todos[0]?.thread.id).toBe("two");
++  });
++
++  it("keeps different projects and different pull requests apart, without chaining", () => {
++    const one = source("one");
++    const other = done("other", "b");
++    const result = list(
++      [one, other],
++      [
++        report(one, [ask("first", 1)], LATEST),
++        report(other, [ask("elsewhere", 1)], LATEST),
++        report(one, [ask("first", 1), ask("both", 1, 2), ask("second", 2)], LATEST),
++      ],
++    );
++    expect(rows(result).toSorted()).toEqual([["elsewhere"], ["first", "both"], ["second"]]);
++  });
++
++  it("checks off, dismisses and undoes every to-do in a folded row", () => {
++    const { threads, reports } = duplicates();
++    const row = list(threads, reports).actions.todos[0]!;
++    const tasks = workingRowTasks(row);
++    const checkedOff = setTodoOverrides(NO_TODO_OVERRIDES, tasks, "done");
++    expect(rows(list(threads, reports, { overrides: checkedOff }))).toEqual([]);
++    // Checked during this visit: one struck-through row still standing for both.
++    const checked = new Set(tasks.map((task) => task.key));
++    const kept = list(threads, reports, { overrides: checkedOff, checked });
++    expect(rows(kept)).toEqual([["newer", "older"]]);
++    expect(kept.actions.todos[0]?.checked).toBe(true);
++    const undone = clearTodoOverrides(checkedOff, tasks);
++    expect(rows(list(threads, reports, { overrides: undone }))).toEqual([["newer", "older"]]);
++    const dismissed = setTodoOverrides(NO_TODO_OVERRIDES, tasks, "dismissed");
++    expect(rows(list(threads, reports, { overrides: dismissed }))).toEqual([]);
++  });
++
++  it("does not fold a new to-do into one already checked off", () => {
++    const { threads, reports } = duplicates();
++    const tasks = workingRowTasks(list(threads, reports).actions.todos[0]!);
++    const overrides = setTodoOverrides(NO_TODO_OVERRIDES, tasks, "done");
++    const three = source("three");
++    const result = list(
++      [...threads, three],
++      [...reports, report(three, [ask("again", 113)], LATEST)],
++      { overrides, checked: new Set(tasks.map((task) => task.key)) },
++    );
++    expect(result.actions.todos.map((row) => [row.task.id, row.checked])).toEqual([
++      ["again", false],
++      ["newer", true],
++    ]);
++  });
++
++  it("counts a folded to-do's pull requests as shown", () => {
++    const one = source("one", { pullRequests: [pull(1, "open"), pull(2, "open")] });
++    const result = list(
++      [one],
++      [
++        report(one, [ask("new", 1)], LATEST),
++        report(one, [ask("new", 1), ask("old", 1, 2)], LATEST),
++      ],
++    );
++    expect(rows(result)).toEqual([["new", "old"]]);
++    expect(result.actions.review).toEqual([]);
++    expect(shape(result.groups)["up-next"]).toBeUndefined();
++  });
++
++  it("narrows the owner's screenful to what is still open", () => {
++    // A merged PR's approval, pushes a later report no longer lists, a settled thread's note,
++    // an agent's note since dropped, and two threads asking about PR 113.
++    const home = source("home", { pullRequests: [pull(5, "merged")] });
++    const fleet = source("fleet");
++    const desktop = source("desktop", settled);
++    const skill = source("skill");
++    const atlas = source("atlas", { pullRequests: [pull(113, "open")] });
++    const review = source("review");
++    const threads = [home, fleet, desktop, skill, atlas, review];
++    const reports = [
++      report(home, [ask("approve-pr-5", 5)], EARLIER),
++      report(fleet, [ask("push-fleet-branch"), ask("push-and-open-pr")], EARLIER),
++      report(fleet, [entry("pushed", { kind: "done", status: "completed" })], LATER),
++      report(desktop, [ask("report-desktop-findings")], EARLIER),
++      report(skill, [ask("confirm-fence-label")], EARLIER),
++      report(skill, [], LATER),
++      report(atlas, [ask("atlas-remove-by-name", 113)], EARLIER),
++      report(review, [ask("sign-off-pr-113", 113)], LATER),
++      report(source("real"), [ask("rotate-key")], LATER),
++    ];
++    const all = [...threads, source("real")];
++    const before = foldWorkingTasks(reports, (_, projectId) => projectId, NOW).filter(
++      (task) => task.kind === "decision-needed" && task.status === "open",
++    );
++    expect(before).toHaveLength(8);
++    // The settled thread's note is open in its latest report, so only rule 3 takes it away.
++    expect(before.filter(isOpenOwnerItem).filter((task) => task.handledAtMs === null)).toHaveLength(
++      5,
++    );
++
++    const result = list(all, reports);
++    expect(rows(result).toSorted()).toEqual([
++      ["rotate-key"],
++      ["sign-off-pr-113", "atlas-remove-by-name"],
++    ]);
++    expect(result.actions.older).toEqual([]);
++    expect(activityIds(result).toSorted()).toEqual([
++      "approve-pr-5",
++      "confirm-fence-label",
++      "push-and-open-pr",
++      "push-fleet-branch",
++      "pushed",
++    ]);
++  });
++});
 diff --git a/apps/web/src/components/working/workingTaskList.ts b/apps/web/src/components/working/workingTaskList.ts
 new file mode 100644
-index 0000000000..ae4499a791
+index 0000000000..80fa9b1fc5
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.ts
-@@ -0,0 +1,314 @@
+@@ -0,0 +1,363 @@
 +/**
 + * Home's agent activity: tasks folded from agents' reports and, for projects that have reported
 + * nothing, the rows inferred from their threads. What the owner must do is `workingActionList`.
@@ -16204,6 +16543,7 @@ index 0000000000..ae4499a791
 +} from "./workingOverview.logic";
 +import {
 +  foldWorkingTasks,
++  isOpenOwnerItem,
 +  workingPullRequestKey,
 +  workingPullRequestLinks,
 +  workingTaskGroup,
@@ -16235,6 +16575,8 @@ index 0000000000..ae4499a791
 +      readonly entry: WorkingOverviewEntry<EnvironmentThreadShell> | null;
 +      /** The owner checked this to-do off during this visit. */
 +      readonly checked?: boolean;
++      /** Older to-dos about the same pull request, folded into this row. */
++      readonly aliases?: ReadonlyArray<WorkingTask>;
 +    }
 +  | { readonly kind: "running"; readonly entry: WorkingOverviewEntry<EnvironmentThreadShell> }
 +  | { readonly kind: "finished" }
@@ -16287,12 +16629,56 @@ index 0000000000..ae4499a791
 +  };
 +}
 +
++/** The tasks a task row stands for: its own, then those folded into it. */
++export const workingRowTasks = (row: {
++  readonly task: WorkingTask;
++  readonly aliases?: ReadonlyArray<WorkingTask>;
++}): ReadonlyArray<WorkingTask> => [row.task, ...(row.aliases ?? [])];
++
++/** Each linked pull request's state, from the freshest sync any loaded thread holds. */
++function pullRequestStates(threads: ReadonlyArray<Pick<EnvironmentThreadShell, "pullRequests">>) {
++  const states = new Map<string, { readonly state: string; readonly syncedMs: number }>();
++  for (const thread of threads) {
++    for (const { url, snapshot } of thread.pullRequests) {
++      if (snapshot === null) continue;
++      const key = workingPullRequestKey(url);
++      const syncedMs = Date.parse(snapshot.syncedAt) || 0;
++      const known = states.get(key);
++      if (!known || syncedMs > known.syncedMs) states.set(key, { state: snapshot.state, syncedMs });
++    }
++  }
++  return states;
++}
++
++/**
++ * The reports' tasks as Home lists them: a decision or blocker whose linked pull requests are all
++ * merged or closed is completed. One whose state is not loaded leaves it as it was.
++ */
++export function foldHomeTasks(
++  reports: ReadonlyArray<WorkingRunReport>,
++  threads: ReadonlyArray<Pick<EnvironmentThreadShell, "pullRequests">>,
++  projectKeyOf: Parameters<typeof foldWorkingTasks>[1],
++  nowMs: number,
++): WorkingTask[] {
++  const states = pullRequestStates(threads);
++  return foldWorkingTasks(reports, projectKeyOf, nowMs).map((task) => {
++    const links = isOpenOwnerItem(task) ? workingPullRequestLinks(task.links) : [];
++    const done =
++      links.length > 0 &&
++      links.every((link) => {
++        const state = states.get(workingPullRequestKey(link.url))?.state;
++        return state === "merged" || state === "closed";
++      });
++    return done ? { ...task, status: "completed", stale: false } : task;
++  });
++}
++
 +/** The pull requests the rows show: a task's come from its links, the others' from their thread. */
 +export function workingRowPullRequestKeys(rows: ReadonlyArray<WorkingTaskRow>) {
 +  return new Set(
 +    rows.flatMap((row) =>
 +      (row.kind === "task"
-+        ? workingPullRequestLinks(row.task.links)
++        ? workingPullRequestLinks(workingRowTasks(row).flatMap((task) => task.links))
 +        : row.pullRequests.map((pr) => pr.link)
 +      ).map((link) => workingPullRequestKey(link.url)),
 +    ),
@@ -16381,7 +16767,7 @@ index 0000000000..ae4499a791
 +      .filter((report) => report.entries.length > 0)
 +      .map((report) => projectKeyOf(report.environmentId, report.projectId)),
 +  );
-+  const tasks = foldWorkingTasks(input.reports, projectKeyOf, input.nowMs);
++  const tasks = foldHomeTasks(input.reports, input.threads, projectKeyOf, input.nowMs);
 +  const threadKeysOf = (task: WorkingTask) =>
 +    task.sources.map((source) =>
 +      workingThreadKey({ environmentId: source.environmentId, id: source.threadId }),
@@ -16409,7 +16795,9 @@ index 0000000000..ae4499a791
 +  for (const task of tasks) {
 +    const group = workingTaskGroup(task);
 +    if (group === null) continue;
-+    if (group === "completed" && input.nowMs - task.updatedAtMs > RECENT_MS) continue;
++    // A handled to-do is as recent as the report that dropped it.
++    const atMs = task.handledAtMs ?? task.updatedAtMs;
++    if (group === "completed" && input.nowMs - atMs > RECENT_MS) continue;
 +    const thread = threadKeysOf(task)
 +      .map((key) => openable.get(key))
 +      .find((item) => item !== undefined);
@@ -16423,7 +16811,7 @@ index 0000000000..ae4499a791
 +      key: task.key,
 +      thread,
 +      projectKey: task.projectKey,
-+      atMs: task.updatedAtMs,
++      atMs,
 +      inferred: false,
 +      pullRequests: [],
 +    });
@@ -16948,10 +17336,10 @@ index 0000000000..8ea80d8799
 +});
 diff --git a/apps/web/src/components/working/workingTasks.ts b/apps/web/src/components/working/workingTasks.ts
 new file mode 100644
-index 0000000000..104ca0f602
+index 0000000000..889de0f9f5
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTasks.ts
-@@ -0,0 +1,283 @@
+@@ -0,0 +1,318 @@
 +/**
 + * Agents' working-log v1 reports, folded into Home's task list. Pure: no React, no stores.
 + * Reports are untrusted input, so anything that does not match the schema is ignored whole.
@@ -16999,6 +17387,11 @@ index 0000000000..104ca0f602
 +  readonly sources: ReadonlyArray<WorkingReportSource>;
 +  readonly updatedAtMs: number;
 +  readonly stale: boolean;
++  /**
++   * When a decision or blocker left the latest report of the last thread still listing it, or null
++   * while some thread's latest report has it open.
++   */
++  readonly handledAtMs: number | null;
 +}
 +
 +export type WorkingTaskGroupId = "needs-you" | "blocked" | "in-progress" | "up-next" | "completed";
@@ -17138,6 +17531,11 @@ index 0000000000..104ca0f602
 +    .trim();
 +}
 +
++/** A decision or blocker still waiting on the owner. */
++export const isOpenOwnerItem = ({ kind, status }: Pick<WorkingTask, "kind" | "status">) =>
++  (kind === "decision-needed" || kind === "blocked") &&
++  (status === "open" || status === "in-progress");
++
 +const timeMs = (iso: string) => Date.parse(iso) || 0;
 +const runKey = (source: WorkingReportSource) =>
 +  JSON.stringify([source.environmentId, source.threadId, source.runId]);
@@ -17153,17 +17551,37 @@ index 0000000000..104ca0f602
 +
 +/**
 + * Replays reports into tasks, newest first. The latest explicit entry wins, `supersedes`
-+ * retires old ids, and a task no one mentions again simply stays as it was.
++ * retires old ids, and a task no one mentions again simply stays as it was. A thread's latest
++ * report is all it still says waits on the owner: a decision or blocker no thread's latest report
++ * has open is marked handled.
 + */
 +export function foldWorkingTasks(
 +  reports: ReadonlyArray<WorkingRunReport>,
 +  projectKeyOf: (environmentId: EnvironmentId, projectId: ProjectId) => string,
 +  nowMs: number,
 +): WorkingTask[] {
-+  const tasks = new Map<string, Omit<WorkingTask, "stale">>();
++  const tasks = new Map<string, Omit<WorkingTask, "stale" | "handledAtMs">>();
++  // What each thread's latest report has open, which threads that leaves on each task, and when
++  // a task lost its last one.
++  const openByThread = new Map<string, ReadonlySet<string>>();
++  const vouching = new Map<string, Set<string>>();
++  const dropped = new Map<string, number>();
 +  for (const { entries, ...source } of reports.toSorted(compareReports)) {
 +    const projectKey = projectKeyOf(source.environmentId, source.projectId);
 +    const keyOf = (id: string) => JSON.stringify([projectKey, id]);
++    const threadId = JSON.stringify([source.environmentId, source.threadId]);
++    const open = new Set(entries.filter(isOpenOwnerItem).map((entry) => keyOf(entry.id)));
++    for (const key of openByThread.get(threadId) ?? []) {
++      const threads = vouching.get(key);
++      if (!open.has(key) && threads?.delete(threadId) && threads.size === 0) {
++        dropped.set(key, timeMs(source.completedAt));
++      }
++    }
++    for (const key of open) {
++      vouching.set(key, (vouching.get(key) ?? new Set()).add(threadId));
++      dropped.delete(key);
++    }
++    openByThread.set(threadId, open);
 +    for (const entry of entries) {
 +      const key = keyOf(entry.id);
 +      const previous = tasks.get(key);
@@ -17193,21 +17611,26 @@ index 0000000000..104ca0f602
 +    }
 +  }
 +  return [...tasks.values()]
-+    .map((task) => ({
-+      ...task,
-+      stale:
-+        (task.status === "open" || task.status === "in-progress") &&
-+        nowMs - task.updatedAtMs > STALE_AFTER_MS,
-+    }))
++    .map((task) => {
++      const handledAtMs = isOpenOwnerItem(task) ? (dropped.get(task.key) ?? null) : null;
++      return {
++        ...task,
++        handledAtMs,
++        stale:
++          handledAtMs === null &&
++          (task.status === "open" || task.status === "in-progress") &&
++          nowMs - task.updatedAtMs > STALE_AFTER_MS,
++      };
++    })
 +    .toSorted((left, right) => right.updatedAtMs - left.updatedAtMs);
 +}
 +
 +/** The group a task lists under, or null when it was dismissed. */
 +export function workingTaskGroup(
-+  task: Pick<WorkingTask, "kind" | "status">,
++  task: Pick<WorkingTask, "kind" | "status"> & Partial<Pick<WorkingTask, "handledAtMs">>,
 +): WorkingTaskGroupId | null {
 +  if (task.status === "dismissed") return null;
-+  if (task.status === "completed") return "completed";
++  if (task.status === "completed" || task.handledAtMs != null) return "completed";
 +  if (task.kind === "decision-needed") return "needs-you";
 +  if (task.kind === "blocked") return "blocked";
 +  return task.status === "in-progress" ? "in-progress" : "up-next";
@@ -17237,10 +17660,10 @@ index 0000000000..104ca0f602
 +}
 diff --git a/apps/web/src/components/working/workingTodoOverrides.ts b/apps/web/src/components/working/workingTodoOverrides.ts
 new file mode 100644
-index 0000000000..cc40c415f8
+index 0000000000..c5b80679c4
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTodoOverrides.ts
-@@ -0,0 +1,56 @@
+@@ -0,0 +1,66 @@
 +/**
 + * The owner's check-offs on Home's to-dos: local, reversible, and never sent anywhere. Each is
 + * made against the report it saw, so a newer report brings the to-do back. Pure.
@@ -17292,6 +17715,16 @@ index 0000000000..cc40c415f8
 +  // Oldest first, so the bound drops the longest-standing ones.
 +  return Object.fromEntries([...Object.entries(next), ...added].slice(-MAX_OVERRIDES));
 +}
++
++/** A to-do row's check-off or dismissal covers every task folded into it. */
++export const setTodoOverrides = (
++  overrides: TodoOverrides,
++  tasks: ReadonlyArray<Task>,
++  kind: TodoOverrideKind,
++) => tasks.reduce((next, task) => setTodoOverride(next, task, kind), overrides);
++
++export const clearTodoOverrides = (overrides: TodoOverrides, tasks: ReadonlyArray<Task>) =>
++  tasks.reduce(clearTodoOverride, overrides);
 +
 +export function clearTodoOverride(overrides: TodoOverrides, task: Task): TodoOverrides {
 +  const keys = new Set(keysOf(task));
