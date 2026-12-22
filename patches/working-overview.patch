@@ -977,10 +977,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..0e6981ac0d
+index 0000000000..4aa2fa689a
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,530 @@
+@@ -0,0 +1,537 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -1014,8 +1014,10 @@ index 0000000000..0e6981ac0d
 +  pullRequestSyncAge,
 +  splitHomePullRequestChips,
 +  userActionDetail,
++  workingThreadKey,
 +  type WorkingHomeCard,
 +  type WorkingOutcome,
++  type WorkingOverviewEntry,
 +  type WorkingPullRequest,
 +} from "./workingOverview.logic";
 +import { BLOCKER_LABELS, syncAgeLabel, workingHealthLabel } from "./WorkingPullRequests";
@@ -1076,7 +1078,6 @@ index 0000000000..0e6981ac0d
 +  cards: readonly WorkingHomeCard[];
 +  /** The threads whose completed runs are read for reports. */
 +  reportThreads: ReadonlyArray<SidebarThreadSummary>;
-+  reportThreadsTruncated: boolean;
 +  outcomes: ReadonlyMap<string, WorkingOutcome>;
 +  /** By `environmentId:projectId`. */
 +  projectNames: ReadonlyMap<string, string>;
@@ -1121,7 +1122,7 @@ index 0000000000..0e6981ac0d
 +        ? gt`Connecting to your machines`
 +        : pending.length
 +          ? gt`Reading agent reports…`
-+          : unread.length || partial || props.reportThreadsTruncated
++          : unread.length || partial
 +            ? gt`Some agent reports not loaded`
 +            : null;
 +  const status = note ?? (empty ? gt`No open tasks` : null);
@@ -1228,8 +1229,10 @@ index 0000000000..0e6981ac0d
 +
 +function HomeRow(props: RowProps) {
 +  const { row } = props;
-+  return row.kind === "decision" || row.kind === "running" ? (
-+    <LiveRow {...props} row={row} />
++  if (row.kind === "decision" || row.kind === "running") return <LiveRow {...props} row={row} />;
++  // A task whose thread runs carries its entry and reads like any running row.
++  return row.kind === "task" && row.entry ? (
++    <LiveRow {...props} row={{ ...row, entry: row.entry }} />
 +  ) : (
 +    <StoredRow {...props} row={row} />
 +  );
@@ -1240,7 +1243,11 @@ index 0000000000..0e6981ac0d
 +  row,
 +  home,
 +  ...rest
-+}: RowProps & { row: Extract<WorkingTaskRow, { kind: "decision" | "running" }> }) {
++}: RowProps & {
++  row: Extract<WorkingTaskRow, { kind: "decision" | "running" | "task" }> & {
++    entry: WorkingOverviewEntry<SidebarThreadSummary>;
++  };
++}) {
 +  const { thread, status } = row.entry;
 +  const m = useMessages();
 +  const live = useLiveThreadInfo(
@@ -1250,7 +1257,7 @@ index 0000000000..0e6981ac0d
 +    thread.worktreePath ??
 +      home.projectWorkspaceRoots.get(`${thread.environmentId}:${thread.projectId}`) ??
 +      null,
-+    home.liveKeys.has(row.key),
++    home.liveKeys.has(workingThreadKey(thread)),
 +    home.onActiveFilesChange,
 +    true,
 +    row.kind === "running" ? describeHomeActivity : extractLiveThreadDetail,
@@ -1264,7 +1271,7 @@ index 0000000000..0e6981ac0d
 +      {...rest}
 +      row={row}
 +      home={home}
-+      title={thread.title}
++      title={row.kind === "task" ? row.task.title : thread.title}
 +      facts={row.kind === "decision" ? row.tasks.map((task) => task.title) : []}
 +      detail={detail ?? null}
 +      liveDetail={live.isLiveActivity && detail === live.text}
@@ -1513,10 +1520,10 @@ index 0000000000..0e6981ac0d
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..de0d1e628d
+index 0000000000..9f497f3290
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1693 @@
+@@ -0,0 +1,1692 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -2283,7 +2290,7 @@ index 0000000000..de0d1e628d
 +          row.kind === "decision"
 +            ? [row.entry]
 +            : // Each child decision already has its own row and slot priority.
-+              row.kind === "running"
++              "entry" in row && row.entry
 +              ? [{ thread: row.thread, status: row.entry.status, children: [] }]
 +              : [],
 +        )
@@ -2905,7 +2912,6 @@ index 0000000000..de0d1e628d
 +                      onToggleGroup={(id) => toggleSection(homeGroupKey(id))}
 +                      cards={cards}
 +                      reportThreads={reportThreads.threads}
-+                      reportThreadsTruncated={reportThreads.truncated}
 +                      outcomes={outcomes}
 +                      projectNames={projectNames}
 +                      pullRequests={pullRequests}
@@ -14711,10 +14717,10 @@ index 0000000000..9c49b4102b
 +}
 diff --git a/apps/web/src/components/working/workingTaskList.test.ts b/apps/web/src/components/working/workingTaskList.test.ts
 new file mode 100644
-index 0000000000..48ddea2a3e
+index 0000000000..078da9ca6e
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.test.ts
-@@ -0,0 +1,361 @@
+@@ -0,0 +1,403 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -14942,6 +14948,31 @@ index 0000000000..48ddea2a3e
 +    });
 +  });
 +
++  it("shows live status, never stale, on a running thread's older in-progress task", () => {
++    const own = running("own", "a");
++    const idle = done("idle", "a");
++    const old = "2026-02-01T00:00:00.000Z";
++    const { groups } = list(
++      [own, idle],
++      [
++        report(own, [entry("active", { status: "in-progress" })], old),
++        report(idle, [entry("parked", { status: "in-progress" })], old),
++      ],
++    );
++    const rows = groups.find((group) => group.id === "in-progress")?.rows ?? [];
++    expect(rows).toHaveLength(2);
++    expect(rows.find((row) => row.thread.id === "own")).toMatchObject({
++      kind: "task",
++      task: { id: "active", stale: false },
++      entry: { thread: { id: "own" }, status: { label: "Working" } },
++    });
++    expect(rows.find((row) => row.thread.id === "idle")).toMatchObject({
++      kind: "task",
++      task: { id: "parked", stale: true },
++      entry: null,
++    });
++  });
++
 +  const at = "2026-03-09T11:00:00.000Z";
 +  const link = (number: number, state: "open" | "merged" | "closed") => ({
 +    host: "github.com",
@@ -14988,6 +15019,23 @@ index 0000000000..48ddea2a3e
 +      [report(source, [entry("task", { links: ["https://github.com/acme/app/pull/1/files"] })])],
 +    );
 +    expect(prNumbers(groups)).toEqual({ "up-next": [2, "task"] });
++  });
++
++  it("gives an open pull request only a completed task links to its own Up next row", () => {
++    const source = snoozedWith(link(1, "open"));
++    const { groups } = list(
++      [source],
++      [
++        report(source, [
++          entry("shipped", {
++            kind: "done",
++            status: "completed",
++            links: ["https://github.com/acme/app/pull/1"],
++          }),
++        ]),
++      ],
++    );
++    expect(prNumbers(groups)).toEqual({ "up-next": [1], completed: ["task"] });
 +  });
 +
 +  it("keeps rows in place as older reports arrive", () => {
@@ -15078,10 +15126,10 @@ index 0000000000..48ddea2a3e
 +});
 diff --git a/apps/web/src/components/working/workingTaskList.ts b/apps/web/src/components/working/workingTaskList.ts
 new file mode 100644
-index 0000000000..2e4f947f4c
+index 0000000000..c53bb6697b
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.ts
-@@ -0,0 +1,294 @@
+@@ -0,0 +1,308 @@
 +/**
 + * Home's one grouped list: live decisions from the existing queue, tasks folded from agents'
 + * reports, and, for projects that have reported nothing, the rows inferred from their threads.
@@ -15132,7 +15180,12 @@ index 0000000000..2e4f947f4c
 +      /** Decisions this thread also logged. They annotate the live request and never replace it. */
 +      readonly tasks: ReadonlyArray<WorkingTask>;
 +    }
-+  | { readonly kind: "task"; readonly task: WorkingTask }
++  | {
++      readonly kind: "task";
++      readonly task: WorkingTask;
++      /** Set while an in-progress task's thread runs: the row then shows its live status. */
++      readonly entry: WorkingOverviewEntry<EnvironmentThreadShell> | null;
++    }
 +  | { readonly kind: "running"; readonly entry: WorkingOverviewEntry<EnvironmentThreadShell> }
 +  | { readonly kind: "finished" }
 +  | { readonly kind: "step"; readonly step: string }
@@ -15281,6 +15334,11 @@ index 0000000000..2e4f947f4c
 +    });
 +  }
 +
++  const running = new Map(
++    input.cards.flatMap((card) =>
++      card.running.map((entry) => [workingThreadKey(entry.thread), entry] as const),
++    ),
++  );
 +  for (const task of tasks) {
 +    const group = workingTaskGroup(task);
 +    if (group === null || annotating.has(task.key)) continue;
@@ -15289,9 +15347,12 @@ index 0000000000..2e4f947f4c
 +      .map((key) => openable.get(key))
 +      .find((item) => item !== undefined);
 +    if (!thread) continue;
++    const entry = group === "in-progress" ? (running.get(workingThreadKey(thread)) ?? null) : null;
 +    rows[group].push({
 +      kind: "task",
-+      task,
++      // Work that is running now is not stale, however old its last report.
++      task: entry ? { ...task, stale: false } : task,
++      entry,
 +      key: task.key,
 +      thread,
 +      projectKey: task.projectKey,
@@ -15346,9 +15407,10 @@ index 0000000000..2e4f947f4c
 +  }
 +
 +  // Reports need not name every pull request, so an open one no row shows is still listed.
++  // The completed group starts closed, so a link there does not show an open one.
 +  const shownPullRequests = new Set(
-+    Object.values(rows)
-+      .flat()
++    GROUPS.filter((id) => id !== "completed")
++      .flatMap((id) => rows[id])
 +      .flatMap((row) =>
 +        (row.kind === "task"
 +          ? workingPullRequestLinks(row.task.links)
