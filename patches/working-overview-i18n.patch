@@ -1,8 +1,8 @@
 diff --git a/apps/web/src/i18n/translations/de.json b/apps/web/src/i18n/translations/de.json
-index 091ca4ad5d..17f20e917c 100644
+index 091ca4ad5d..9abdb0a978 100644
 --- a/apps/web/src/i18n/translations/de.json
 +++ b/apps/web/src/i18n/translations/de.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -48,14 +48,24 @@ index 091ca4ad5d..17f20e917c 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -325,25 +335,18 @@ index 091ca4ad5d..17f20e917c 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Dieses Modell unterstützt Audio. Du kannst Originalaudio in den Spracheinstellungen aktivieren.",
    "86e2b95d33827ca8": "Spracheinstellungen",
    "fb3692e31c480e22": "Audio aufnehmen",
-@@ -22912,6 +23233,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "Anfrage an die primäre Umgebung während ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/en.json b/apps/web/src/i18n/translations/en.json
-index 1fd34bbe89..cc1674bd51 100644
+index 1fd34bbe89..487369ef21 100644
 --- a/apps/web/src/i18n/translations/en.json
 +++ b/apps/web/src/i18n/translations/en.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -389,14 +392,24 @@ index 1fd34bbe89..cc1674bd51 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -666,25 +679,18 @@ index 1fd34bbe89..cc1674bd51 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "This model accepts audio. You can turn on raw audio in Voice settings.",
    "86e2b95d33827ca8": "Voice settings",
    "fb3692e31c480e22": "Record audio",
-@@ -22541,6 +22862,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "Primary environment request failed during ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/es.json b/apps/web/src/i18n/translations/es.json
-index 6b97312079..214e59ba07 100644
+index 6b97312079..f2cacbadb8 100644
 --- a/apps/web/src/i18n/translations/es.json
 +++ b/apps/web/src/i18n/translations/es.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -730,14 +736,24 @@ index 6b97312079..214e59ba07 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -1007,25 +1023,18 @@ index 6b97312079..214e59ba07 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Este modelo admite audio. Puedes activar el audio original en los ajustes de voz.",
    "86e2b95d33827ca8": "Ajustes de voz",
    "fb3692e31c480e22": "Grabar audio",
-@@ -22825,6 +23146,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "Falló una solicitud al entorno principal durante ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/fr.json b/apps/web/src/i18n/translations/fr.json
-index 999d7cb5b5..6d55eed586 100644
+index 999d7cb5b5..2e25f74961 100644
 --- a/apps/web/src/i18n/translations/fr.json
 +++ b/apps/web/src/i18n/translations/fr.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1071,14 +1080,24 @@ index 999d7cb5b5..6d55eed586 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -1348,25 +1367,18 @@ index 999d7cb5b5..6d55eed586 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Ce modèle accepte les fichiers audio. Vous pouvez activer l’audio brut dans les paramètres vocaux.",
    "86e2b95d33827ca8": "Paramètres vocaux",
    "fb3692e31c480e22": "Enregistrer un son",
-@@ -22943,6 +23264,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "La requête vers l’environnement principal a échoué pendant ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/ja.json b/apps/web/src/i18n/translations/ja.json
-index 8f7e171f89..034bd93e7f 100644
+index 8f7e171f89..25e00bc337 100644
 --- a/apps/web/src/i18n/translations/ja.json
 +++ b/apps/web/src/i18n/translations/ja.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1412,14 +1424,24 @@ index 8f7e171f89..034bd93e7f 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -1689,25 +1711,18 @@ index 8f7e171f89..034bd93e7f 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "このモデルは音声に対応しています。音声設定で「音声をそのまま送信」をオンにできます。",
    "86e2b95d33827ca8": "音声設定",
    "fb3692e31c480e22": "録音する",
-@@ -21832,6 +22153,10 @@
-     },
-     " でオンにしてください。"
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "プライマリ環境へのリクエストが ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/ko.json b/apps/web/src/i18n/translations/ko.json
-index b9ffcc827e..4548a441cb 100644
+index b9ffcc827e..cbf4171b5c 100644
 --- a/apps/web/src/i18n/translations/ko.json
 +++ b/apps/web/src/i18n/translations/ko.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -1753,14 +1768,24 @@ index b9ffcc827e..4548a441cb 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -2030,25 +2055,18 @@ index b9ffcc827e..4548a441cb 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "이 모델은 오디오를 지원합니다. 음성 설정에서 원본 오디오를 켤 수 있습니다.",
    "86e2b95d33827ca8": "음성 설정",
    "fb3692e31c480e22": "오디오 녹음",
-@@ -21671,6 +21992,10 @@
-     },
-     "에서 켜세요."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [["operation"], " 중 기본 환경 요청에 실패했습니다(HTTP ", ["status"], ")."],
-   "080ef65b235039f8": "잘못된 페어링 토큰입니다. 토큰을 확인하고 다시 시도하세요.",
-   "eeb1387135b7fac1": "부트스트랩 후 인증된 세션을 기다리다 시간이 초과되었습니다.",
 diff --git a/apps/web/src/i18n/translations/pl.json b/apps/web/src/i18n/translations/pl.json
-index 5fdc32c617..6a131390e7 100644
+index 5fdc32c617..4e43d24788 100644
 --- a/apps/web/src/i18n/translations/pl.json
 +++ b/apps/web/src/i18n/translations/pl.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2094,14 +2112,24 @@ index 5fdc32c617..6a131390e7 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -2371,25 +2399,18 @@ index 5fdc32c617..6a131390e7 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Ten model obsługuje dźwięk. W ustawieniach głosu możesz włączyć oryginalne audio.",
    "86e2b95d33827ca8": "Ustawienia głosu",
    "fb3692e31c480e22": "Nagraj dźwięk",
-@@ -24512,6 +24833,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "Żądanie do głównego środowiska nie powiodło się podczas ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/pt-BR.json b/apps/web/src/i18n/translations/pt-BR.json
-index 83e4a42160..77910e1316 100644
+index 83e4a42160..1d8ccd9ca0 100644
 --- a/apps/web/src/i18n/translations/pt-BR.json
 +++ b/apps/web/src/i18n/translations/pt-BR.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2435,14 +2456,24 @@ index 83e4a42160..77910e1316 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -2712,25 +2743,18 @@ index 83e4a42160..77910e1316 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Este modelo aceita áudio. Você pode ativar o áudio original nas configurações de voz.",
    "86e2b95d33827ca8": "Configurações de voz",
    "fb3692e31c480e22": "Gravar áudio",
-@@ -22848,6 +23169,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "A requisição ao ambiente principal falhou durante ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/ru.json b/apps/web/src/i18n/translations/ru.json
-index e99bc9f7d3..7966beeb7e 100644
+index e99bc9f7d3..7ddfbc04e5 100644
 --- a/apps/web/src/i18n/translations/ru.json
 +++ b/apps/web/src/i18n/translations/ru.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -2776,14 +2800,24 @@ index e99bc9f7d3..7966beeb7e 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -3053,25 +3087,18 @@ index e99bc9f7d3..7966beeb7e 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Эта модель поддерживает аудио. В настройках голоса можно включить исходное аудио.",
    "86e2b95d33827ca8": "Настройки голоса",
    "fb3692e31c480e22": "Записать аудио",
-@@ -24346,6 +24667,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "Запрос к основному окружению не удался во время ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/sv.json b/apps/web/src/i18n/translations/sv.json
-index 13fac5663b..8991db017c 100644
+index 13fac5663b..200b3639a8 100644
 --- a/apps/web/src/i18n/translations/sv.json
 +++ b/apps/web/src/i18n/translations/sv.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3117,14 +3144,24 @@ index 13fac5663b..8991db017c 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -3394,25 +3431,18 @@ index 13fac5663b..8991db017c 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
++  "e2409a74e480d0c1": "Blocked",
++  "9f6c523d5c8281ea": "In progress",
++  "453a001b3505691b": "Up next",
++  "567de5e99408809b": "Recently completed",
    "a412efdadf33bfca": "Den här modellen stöder ljud. Du kan aktivera originalljud i röstinställningarna.",
    "86e2b95d33827ca8": "Röstinställningar",
    "fb3692e31c480e22": "Spela in ljud",
-@@ -22681,6 +23002,10 @@
-     },
-     "."
-   ],
-+  "e2409a74e480d0c1": "Blocked",
-+  "9f6c523d5c8281ea": "In progress",
-+  "453a001b3505691b": "Up next",
-+  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": [
-     "Begäran till den primära miljön misslyckades under ",
-     ["operation"],
 diff --git a/apps/web/src/i18n/translations/zh.json b/apps/web/src/i18n/translations/zh.json
-index 57c66034d0..31ad7b5655 100644
+index 57c66034d0..0ed1f62e58 100644
 --- a/apps/web/src/i18n/translations/zh.json
 +++ b/apps/web/src/i18n/translations/zh.json
-@@ -1,4 +1,325 @@
+@@ -1,4 +1,339 @@
  {
 +  "9a86797706cfdc12": "Open working overview",
 +  "f91c765d7230aa3f": [["count"], " stacked"],
@@ -3458,14 +3488,24 @@ index 57c66034d0..31ad7b5655 100644
 +  "45e9da08a3b2b308": "Connecting to your machines",
 +  "804ac4e9804f3f95": "Reading agent reports…",
 +  "547050dfcf25b1ef": "Some agent reports not loaded",
-+  "c81c41e5176d2360": "No open tasks",
++  "2a1adc374948a52f": "Nothing needs you",
++  "a23882d3b5a4402a": "Needs you now",
++  "f32b449f56c16654": "Your to-dos",
++  "49907284853c4fab": "Older",
++  "901e6da1e5becd04": "Ready to review",
++  "ad0cc63ca734d1b5": ["Agent activity (", ["count"], ")"],
 +  "b1db077cc27e4b9b": "Run completed",
 +  "006959f2416e2148": "stale",
 +  "9be4e06860a073e2": "Inferred",
++  "546fd24dadd4500b": "Reopen to-do",
++  "a881f20ee1d07f09": "Mark done",
++  "72b09363436e5837": "To-do actions",
 +  "e13121c85b52f04a": "Unknown project",
 +  "75f835ffc1f29653": ["Catch up · ", ["name"]],
 +  "e2824f168d1161be": "Checks awaiting approval",
 +  "0ebc3a7fd7185e43": "Checks pending",
++  "923e27bb7b057899": "Marked done",
++  "9468aa5e0a4692a3": "To-do dismissed",
 +  "cfe31d25f848f89c": "This thread can't be snoozed right now.",
 +  "65988bbaff4d2b39": "Subagents are settled and snoozed with their parent thread.",
 +  "cc61c0e08d01bcfe": "All",
@@ -3735,17 +3775,10 @@ index 57c66034d0..31ad7b5655 100644
 +  "e22183d8ec5178aa": "Editing files",
 +  "8ce187f7e3241f74": "Searching",
 +  "2eb842d8910cbc9f": "Using a tool",
-   "a412efdadf33bfca": "此模型支持音频。你可以在语音设置中开启原始音频。",
-   "86e2b95d33827ca8": "语音设置",
-   "fb3692e31c480e22": "录音",
-@@ -21290,6 +21611,10 @@
-     },
-     " 中开启。"
-   ],
 +  "e2409a74e480d0c1": "Blocked",
 +  "9f6c523d5c8281ea": "In progress",
 +  "453a001b3505691b": "Up next",
 +  "567de5e99408809b": "Recently completed",
-   "7196a691b6f6f9c1": ["主环境请求在 ", ["operation"], " 期间失败（HTTP ", ["status"], "）。"],
-   "080ef65b235039f8": "配对 token 无效。请检查后重试。",
-   "eeb1387135b7fac1": "引导完成后等待登录状态超时。",
+   "a412efdadf33bfca": "此模型支持音频。你可以在语音设置中开启原始音频。",
+   "86e2b95d33827ca8": "语音设置",
+   "fb3692e31c480e22": "录音",

@@ -59,15 +59,17 @@ Notes:
 
 ## Home — task list
 
-**Slice 1 (built 2026-12-21, not yet checked in the real client)** replaces the per-project cards with one list, grouped **Needs you**, **Blocked**, **In progress**, **Up next** and a collapsed **Recently completed**. Design: [research/2026-12-21-home-task-design.md](./research/2026-12-21-home-task-design.md).
+**Slice 1 (built 2026-12-21)** made Home one list built from agent reports. In real use most of it was the agents' own log, so **Home now lists only what the owner has to do** (built 2026-12-21, not yet checked in the real client). Design: [research/2026-12-21-home-task-design.md](./research/2026-12-21-home-task-design.md).
 
-- Tasks are folded from [working-log v1 reports](./research/2026-12-21-agent-task-log.md): `run.output` first, else the last `working-log` fence of the final message. A task is its project group plus its id. The latest explicit status wins, `supersedes` retires ids, silence closes nothing, and unresolved tasks read **stale** after seven days.
-- Home reads the latest completed run of up to 200 threads, two at a time with a ten-second timeout, and caches up to 300 runs in memory. A list that may be short says so in one line.
-- **Needs you** holds the existing decision queue first; a logged decision for the same thread only annotates its row. Logged decisions with no live request follow, so the section can count more than the header badge.
-- Projects with no reported entries keep today's inferred rows, marked **Inferred**.
-- Limits: reports are read from the completed runs in the loaded history of the 50 most recently run threads, so a task reported only further back can reopen or disappear after a reload; Home says when history may be missing. No check-off yet.
+- **Needs you now** is the existing decision queue. A to-do from the same thread annotates its row instead of repeating it.
+- **Your to-dos** are open `decision-needed` and `blocked` entries, one per task. Those no report has touched for seven days fold under **Older**; one whose newest source thread is archived is hidden.
+- **Check-off and Dismiss** are local, undoable overrides kept in this browser per machine and project. A newer report for the same task supersedes them.
+- **Ready to review** is up to five open pull requests (not draft, no failing or pending checks, conflicts or requested changes) and up to five unseen completions, without repeating what a request or to-do already shows.
+- **Agent activity** (`next`, `in-progress`, `done` and inferred rows) keeps the grouped list from slice 1, collapsed at the bottom.
+- Tasks are folded from [working-log v1 reports](./research/2026-12-21-agent-task-log.md): `run.output` first, else the last `working-log` fence of the final message. A task is its project group plus its id. The latest explicit status wins, `supersedes` retires ids, and silence closes nothing.
+- Limits: reports are read from the completed runs in the loaded history of the 50 most recently run threads, two at a time with a ten-second timeout, so a task reported only further back can reopen or disappear after a reload; Home says when history may be missing. Agents still log some notes to each other as `decision-needed`; Dismiss is the remedy until the reporting skill is tightened.
 
-**Next:** views, search, project grouping and reversible check-off (slice 2); source switching, task header and **Work on this** (slice 3).
+**Next:** views, search and project grouping (rest of slice 2); source switching, task header and **Work on this** (slice 3).
 
 **Optional AI working summaries.** One summary per project, built from that project's threads on every connected machine and generated on the machine you refresh from: the local T3 environment (the primary one, else the connection to the service on this computer). The helper thread lives in that environment's copy of the project, or in its scratch project when it has none. Working asks once. Choose a provider, model, traits and timing in **Settings → Working**. Only an explicit **Enable summaries** authorizes a destination; consent given per environment by the earlier version does not carry over. Changing models requires fresh consent. The 5-minute cooldown is per project and the 12-per-hour cap per generating machine. Turning summaries off cancels pending work and clears local results. Home shows each project's summary under a closed **Catch up** disclosure, links each AI item to a source thread, and shows one line saying why when there is no summary.
 
