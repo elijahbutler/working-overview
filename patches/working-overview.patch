@@ -977,10 +977,10 @@ index c66671fcf6..8799aaad4a 100644
  
 diff --git a/apps/web/src/components/working/WorkingHome.tsx b/apps/web/src/components/working/WorkingHome.tsx
 new file mode 100644
-index 0000000000..947524824b
+index 0000000000..c09d9f5f29
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingHome.tsx
-@@ -0,0 +1,718 @@
+@@ -0,0 +1,727 @@
 +import { useAtomValue } from "@effect/atom-react";
 +import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 +import type { ScopedThreadRef } from "@t3tools/contracts";
@@ -1030,7 +1030,7 @@ index 0000000000..947524824b
 +} from "./workingActionList";
 +import { BLOCKER_LABELS, syncAgeLabel, workingHealthLabel } from "./WorkingPullRequests";
 +import { CardSummaries } from "./WorkingSummaries";
-+import type { WorkingTaskListGroup, WorkingTaskRow } from "./workingTaskList";
++import { workingHomeNote, type WorkingTaskListGroup, type WorkingTaskRow } from "./workingTaskList";
 +import {
 +  workingPullRequestKey,
 +  workingPullRequestLinks,
@@ -1101,6 +1101,8 @@ index 0000000000..947524824b
 +  cards: readonly WorkingHomeCard[];
 +  /** The threads whose completed runs are read for reports. */
 +  reportThreads: ReadonlyArray<SidebarThreadSummary>;
++  /** More threads have run than are read for reports. */
++  reportsTruncated: boolean;
 +  outcomes: ReadonlyMap<string, WorkingOutcome>;
 +  /** By `environmentId:projectId`. */
 +  projectNames: ReadonlyMap<string, string>;
@@ -1139,14 +1141,20 @@ index 0000000000..947524824b
 +  const { now, todos, older, review } = props.actions;
 +  const empty = isWorkingActionListEmpty(props.actions);
 +  // One quiet line says why the list may be short; it is never a banner.
++  const reason = workingHomeNote({
++    machines: props.machines,
++    pending: pending.length,
++    incomplete: unread.length > 0 || partial,
++    truncated: props.reportsTruncated,
++  });
 +  const note =
-+    props.machines === "unavailable"
++    reason === "unavailable"
 +      ? gt`Some machines unavailable`
-+      : props.machines === "connecting"
++      : reason === "connecting"
 +        ? gt`Connecting to your machines`
-+        : pending.length
++        : reason === "reading"
 +          ? gt`Reading agent reports…`
-+          : unread.length || partial
++          : reason === "not-loaded"
 +            ? gt`Some agent reports not loaded`
 +            : null;
 +  const statusLine = note ? (
@@ -1155,6 +1163,9 @@ index 0000000000..947524824b
 +    </p>
 +  ) : null;
 +  const activityCount = props.activity.reduce((count, group) => count + group.rows.length, 0);
++  const summaryPrefs = useSummaryPreference(useAtomValue(localEnvironmentIdAtom));
++  // Catch up shows only while summaries are on.
++  const catchUp = summaryPrefs.selection && summaryPrefs.consent ? props.cards : [];
 +  const rows = [
 +    ...now,
 +    ...todos,
@@ -1256,12 +1267,11 @@ index 0000000000..947524824b
 +          )
 +        : null}
 +      {empty ? null : statusLine}
-+      <HomeSummaries cards={props.cards} ago={ago} onOpen={props.onOpen} />
-+      {activityCount ? (
++      {activityCount || catchUp.length ? (
 +        <div className="flex flex-col gap-3">
 +          {section(
 +            "activity",
-+            gt`Agent activity (${{ count: activityCount }})`,
++            activityCount ? gt`Agent activity (${{ count: activityCount }})` : gt`Agent activity`,
 +            0,
 +            <div className="flex flex-col gap-3">
 +              {props.activity.map((group) => {
@@ -1286,6 +1296,7 @@ index 0000000000..947524824b
 +                  </section>
 +                );
 +              })}
++              <HomeSummaries cards={catchUp} ago={ago} onOpen={props.onOpen} />
 +            </div>,
 +          )}
 +        </div>
@@ -1294,7 +1305,7 @@ index 0000000000..947524824b
 +  );
 +}
 +
-+/** Optional AI summaries, one disclosure per project. Nothing shows while they are off. */
++/** Optional AI summaries, one disclosure per project. */
 +function HomeSummaries({
 +  cards,
 +  ago,
@@ -1304,10 +1315,8 @@ index 0000000000..947524824b
 +  ago: (ms: number) => string;
 +  onOpen: (ref: ScopedThreadRef) => void;
 +}) {
-+  const prefs = useSummaryPreference(useAtomValue(localEnvironmentIdAtom));
 +  const [open, setOpen] = useState<ReadonlySet<string>>(() => new Set());
 +  const gt = useGT();
-+  if (!prefs.selection || !prefs.consent) return null;
 +  return cards.map((card) => {
 +    const name = card.name ?? gt`Unknown project`;
 +    return (
@@ -1460,11 +1469,11 @@ index 0000000000..947524824b
 +}) {
 +  const gt = useGT();
 +  const ref = useRef<HTMLLIElement>(null);
-+  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep keyboard selection in view, and Enter on it when a clicked row still holds focus
++  // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- keep keyboard selection in view, and move focus to it from any row's control so x and Enter act on it
 +  useEffect(() => {
 +    if (!selected) return;
 +    ref.current?.scrollIntoView({ block: "nearest" });
-+    if (document.activeElement?.hasAttribute("data-working-home-row")) {
++    if (document.activeElement?.closest("[data-working-row-key]")) {
 +      ref.current
 +        ?.querySelector<HTMLElement>("[data-working-home-row]")
 +        ?.focus({ preventScroll: true });
@@ -1489,7 +1498,7 @@ index 0000000000..947524824b
 +      <div
 +        className={cn(
 +          WORKING_ROW_CLASS,
-+          "has-[>button:hover]:bg-accent/60",
++          "hover:bg-accent/60",
 +          active && WORKING_ROW_ACTIVE_CLASS,
 +          !active && selected && WORKING_ROW_SELECTED_CLASS,
 +        )}
@@ -1508,8 +1517,7 @@ index 0000000000..947524824b
 +              type="button"
 +              variant="ghost-muted"
 +              size="icon-micro"
-+              aria-label={checked ? gt`Reopen to-do` : gt`Mark done`}
-+              aria-pressed={checked}
++              aria-label={checked ? gt`Reopen to-do: ${{ title }}` : gt`Mark done: ${{ title }}`}
 +              onClick={() => home.onToggleTodo(todo)}
 +              className="group/check"
 +            >
@@ -1547,7 +1555,8 @@ index 0000000000..947524824b
 +          >
 +            {title}
 +          </span>
-+          <span className="flex min-w-0 items-center gap-x-2 text-xs leading-4 text-muted-foreground">
++          {/* Clips chips short of the status column; the padding leaves room for their focus outline. */}
++          <span className="-m-0.5 flex min-w-0 items-center gap-x-2 overflow-hidden p-0.5 text-xs leading-4 text-muted-foreground">
 +            <span className="truncate">{meta}</span>
 +            {home.showPullRequests ? <RowPullRequests row={row} home={home} /> : null}
 +          </span>
@@ -1575,7 +1584,7 @@ index 0000000000..947524824b
 +                        type="button"
 +                        variant="ghost-muted"
 +                        size="icon-micro"
-+                        aria-label={gt`To-do actions`}
++                        aria-label={gt`To-do actions: ${{ title }}`}
 +                      />
 +                    }
 +                  >
@@ -1701,10 +1710,10 @@ index 0000000000..947524824b
 +}
 diff --git a/apps/web/src/components/working/WorkingOverviewPage.tsx b/apps/web/src/components/working/WorkingOverviewPage.tsx
 new file mode 100644
-index 0000000000..e14e7275a4
+index 0000000000..6716f264cc
 --- /dev/null
 +++ b/apps/web/src/components/working/WorkingOverviewPage.tsx
-@@ -0,0 +1,1832 @@
+@@ -0,0 +1,1834 @@
 +import { WorkingSummaries } from "./WorkingSummaries";
 +import { useAtomValue } from "@effect/atom-react";
 +import type { EnvironmentConnectionPhase } from "@t3tools/client-runtime/connection";
@@ -2173,6 +2182,7 @@ index 0000000000..e14e7275a4
 +        groups: folderGroups,
 +        cards,
 +        stepsOf: (thread) => outcomes.get(outcomeKey(thread))?.steps,
++        listed: [...actions.now, ...actions.todos],
 +        nowMs,
 +      }).flatMap((group) => {
 +        const rows = group.rows.filter((row) => !reviewKeys.has(row.key));
@@ -3226,6 +3236,7 @@ index 0000000000..e14e7275a4
 +                      onToggleGroup={(id) => toggleSection(homeGroupKey(id))}
 +                      cards={cards}
 +                      reportThreads={reportThreads.threads}
++                      reportsTruncated={reportThreads.truncated}
 +                      outcomes={outcomes}
 +                      projectNames={projectNames}
 +                      pullRequests={pullRequests}
@@ -10016,10 +10027,10 @@ index 0000000000..6484f99042
 +}
 diff --git a/apps/web/src/components/working/workingActionList.test.ts b/apps/web/src/components/working/workingActionList.test.ts
 new file mode 100644
-index 0000000000..4891ad923d
+index 0000000000..9bf37db098
 --- /dev/null
 +++ b/apps/web/src/components/working/workingActionList.test.ts
-@@ -0,0 +1,399 @@
+@@ -0,0 +1,414 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
@@ -10353,6 +10364,21 @@ index 0000000000..4891ad923d
 +    expect(reviewed(actions).toSorted()).toEqual([1, 2]);
 +  });
 +
++  it("leaves out a pull request whose thread is still running", () => {
++    const busy = thread("busy", {
++      pullRequests: [link(1, { checksState: "passing" })],
++      runtime: {
++        status: "running",
++        activeRunId: RunId.make("run-active"),
++        providerInstanceId: makeThreadFixture().modelSelection.instanceId,
++        providerName: "Codex",
++        lastError: null,
++        updatedAt: "2026-03-09T10:00:00.000Z",
++      },
++    });
++    expect(reviewed(list([busy, snoozed(link(2))]).actions)).toEqual([2]);
++  });
++
 +  it("caps pull requests and completions at five each, newest first", () => {
 +    const completions = Array.from({ length: 7 }, (_, i) =>
 +      finished(`done-${i}`, `2026-03-09T0${i}:00:00.000Z`),
@@ -10421,10 +10447,10 @@ index 0000000000..4891ad923d
 +});
 diff --git a/apps/web/src/components/working/workingActionList.ts b/apps/web/src/components/working/workingActionList.ts
 new file mode 100644
-index 0000000000..bef882a5e1
+index 0000000000..d7a0354719
 --- /dev/null
 +++ b/apps/web/src/components/working/workingActionList.ts
-@@ -0,0 +1,208 @@
+@@ -0,0 +1,207 @@
 +/**
 + * What Home asks of the owner, in three sections: live requests from the decision queue, the
 + * to-dos agents reported for the owner, and finished work that is ready to review. Pure.
@@ -10441,11 +10467,14 @@ index 0000000000..bef882a5e1
 +  type WorkingOverviewEntry,
 +  type WorkingPullRequest,
 +} from "./workingOverview.logic";
-+import { workingProjectKeys, type WorkingTaskRow } from "./workingTaskList";
++import {
++  workingProjectKeys,
++  workingRowPullRequestKeys,
++  type WorkingTaskRow,
++} from "./workingTaskList";
 +import {
 +  foldWorkingTasks,
 +  workingPullRequestKey,
-+  workingPullRequestLinks,
 +  workingTaskGroup,
 +  type WorkingRunReport,
 +  type WorkingTask,
@@ -10477,8 +10506,12 @@ index 0000000000..bef882a5e1
 +  return group === "needs-you" || group === "blocked";
 +};
 +
-+/** Not a draft, no failed or pending checks, no conflicts or requested changes. */
++/**
++ * Not a draft, no failed or pending checks, no conflicts or requested changes, and no thread still
++ * working on it or waiting on the owner.
++ */
 +const isReadyForReview = (pr: WorkingPullRequest<unknown>) =>
++  !pr.active &&
 +  pr.link.snapshot.state === "open" &&
 +  !pr.link.snapshot.isDraft &&
 +  pr.health !== "blocked" &&
@@ -10588,15 +10621,7 @@ index 0000000000..bef882a5e1
 +  // Older to-dos are folded away, so they never hide anything.
 +  const asked = [...now, ...todos];
 +  const shownThreads = new Set(asked.map((row) => workingThreadKey(row.thread)));
-+  const shownPullRequests = new Set(
-+    asked
-+      .flatMap((row) =>
-+        row.kind === "task"
-+          ? workingPullRequestLinks(row.task.links)
-+          : row.pullRequests.map((pr) => pr.link),
-+      )
-+      .map((link) => workingPullRequestKey(link.url)),
-+  );
++  const shownPullRequests = workingRowPullRequestKeys(asked);
 +  const ready = input.pullRequests
 +    .filter(
 +      (pr) => isReadyForReview(pr) && !shownPullRequests.has(workingPullRequestKey(pr.link.url)),
@@ -15657,26 +15682,30 @@ index 0000000000..9c49b4102b
 +}
 diff --git a/apps/web/src/components/working/workingTaskList.test.ts b/apps/web/src/components/working/workingTaskList.test.ts
 new file mode 100644
-index 0000000000..91008225f4
+index 0000000000..5cbdad78a7
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.test.ts
-@@ -0,0 +1,350 @@
+@@ -0,0 +1,411 @@
 +import { EnvironmentId, ProjectId, RunId, ThreadId } from "@t3tools/contracts";
 +import { describe, expect, it } from "vite-plus/test";
 +
 +import { makeThreadFixture } from "../../test-fixtures";
 +import {
 +  buildWorkingHomeCards,
++  collectWorkingDecisions,
 +  collectWorkingPullRequests,
 +  groupWorkingOverviewThreads,
 +} from "./workingOverview.logic";
++import { buildWorkingActionList } from "./workingActionList";
 +import {
 +  buildWorkingTaskList,
 +  WORKING_REPORT_THREADS,
++  workingHomeNote,
 +  workingHomeQueueSections,
 +  workingReportCandidates,
 +} from "./workingTaskList";
 +import type { WorkingReportEntry, WorkingRunReport } from "./workingTasks";
++import { NO_TODO_OVERRIDES, setTodoOverride, type TodoOverrides } from "./workingTodoOverrides";
 +
 +const NOW = Date.parse("2026-03-09T12:00:00.000Z");
 +const completedRun = {
@@ -15738,6 +15767,8 @@ index 0000000000..91008225f4
 +  options: {
 +    disconnected?: ReadonlySet<string>;
 +    steps?: Readonly<Record<string, string[]>>;
++    overrides?: TodoOverrides;
++    checked?: ReadonlySet<string>;
 +  } = {},
 +) {
 +  const sections = groupWorkingOverviewThreads({
@@ -15747,16 +15778,34 @@ index 0000000000..91008225f4
 +    nowMs: NOW,
 +    lastVisitedAt: () => undefined,
 +  });
++  const pullRequests = collectWorkingPullRequests(sections, true);
++  const cards = buildWorkingHomeCards(sections, [], pullRequests, NOW);
++  const actions = buildWorkingActionList({
++    reports,
++    threads,
++    disconnectedEnvironmentIds: options.disconnected ?? new Set(),
++    groups: [],
++    decisions: collectWorkingDecisions(sections),
++    cards,
++    inbox: sections.inbox,
++    pullRequests,
++    lastVisitedAt: () => undefined,
++    overrides: options.overrides ?? NO_TODO_OVERRIDES,
++    checkedKeys: options.checked ?? new Set(),
++    openReviewKey: null,
++    nowMs: NOW,
++  });
 +  const groups = buildWorkingTaskList({
 +    reports,
 +    threads,
 +    disconnectedEnvironmentIds: options.disconnected ?? new Set(),
 +    groups: [],
-+    cards: buildWorkingHomeCards(sections, [], collectWorkingPullRequests(sections, true), NOW),
++    cards,
 +    stepsOf: (item) => options.steps?.[item.id],
++    listed: [...actions.now, ...actions.todos],
 +    nowMs: NOW,
 +  });
-+  return { groups, sections };
++  return { groups, sections, actions };
 +}
 +const shape = (groups: ReturnType<typeof list>["groups"]) =>
 +  Object.fromEntries(
@@ -15908,6 +15957,43 @@ index 0000000000..91008225f4
 +    expect(prNumbers(groups)).toEqual({ "up-next": [2, "task"] });
 +  });
 +
++  it("hides a to-do's pull request only while the to-do is listed", () => {
++    const source = snoozedWith(link(1, "open"));
++    const reports = [
++      report(source, [
++        entry("fix", { kind: "blocked", links: ["https://github.com/acme/app/pull/1"] }),
++      ]),
++    ];
++    const { actions, groups } = list([source], reports);
++    expect(prNumbers(groups)).toEqual({});
++    const todo = actions.todos[0]!;
++    const checkedOff = setTodoOverride(NO_TODO_OVERRIDES, todo.task, "done");
++    // Still on screen, struck through, with its chip.
++    expect(
++      prNumbers(
++        list([source], reports, { overrides: checkedOff, checked: new Set([todo.key]) }).groups,
++      ),
++    ).toEqual({});
++    expect(prNumbers(list([source], reports, { overrides: checkedOff }).groups)).toEqual({
++      "up-next": [1],
++    });
++    const dismissed = setTodoOverride(NO_TODO_OVERRIDES, todo.task, "dismissed");
++    expect(prNumbers(list([source], reports, { overrides: dismissed }).groups)).toEqual({
++      "up-next": [1],
++    });
++  });
++
++  it("says why the list may be short, counting threads past the read limit", () => {
++    const quiet = { machines: null, pending: 0, incomplete: false, truncated: false } as const;
++    expect(workingHomeNote(quiet)).toBeNull();
++    expect(workingHomeNote({ ...quiet, truncated: true })).toBe("not-loaded");
++    expect(workingHomeNote({ ...quiet, incomplete: true })).toBe("not-loaded");
++    expect(workingHomeNote({ ...quiet, truncated: true, pending: 1 })).toBe("reading");
++    expect(workingHomeNote({ ...quiet, truncated: true, machines: "connecting" })).toBe(
++      "connecting",
++    );
++  });
++
 +  it("gives an open pull request only a completed task links to its own Up next row", () => {
 +    const source = snoozedWith(link(1, "open"));
 +    const { groups } = list(
@@ -16013,10 +16099,10 @@ index 0000000000..91008225f4
 +});
 diff --git a/apps/web/src/components/working/workingTaskList.ts b/apps/web/src/components/working/workingTaskList.ts
 new file mode 100644
-index 0000000000..b7e80abdf3
+index 0000000000..ae4499a791
 --- /dev/null
 +++ b/apps/web/src/components/working/workingTaskList.ts
-@@ -0,0 +1,290 @@
+@@ -0,0 +1,314 @@
 +/**
 + * Home's agent activity: tasks folded from agents' reports and, for projects that have reported
 + * nothing, the rows inferred from their threads. What the owner must do is `workingActionList`.
@@ -16119,6 +16205,33 @@ index 0000000000..b7e80abdf3
 +  };
 +}
 +
++/** The pull requests the rows show: a task's come from its links, the others' from their thread. */
++export function workingRowPullRequestKeys(rows: ReadonlyArray<WorkingTaskRow>) {
++  return new Set(
++    rows.flatMap((row) =>
++      (row.kind === "task"
++        ? workingPullRequestLinks(row.task.links)
++        : row.pullRequests.map((pr) => pr.link)
++      ).map((link) => workingPullRequestKey(link.url)),
++    ),
++  );
++}
++
++/** Why Home's list may be short, most telling reason first; `null` when nothing is known. */
++export function workingHomeNote(input: {
++  readonly machines: "unavailable" | "connecting" | null;
++  /** Threads whose reports are still being read. */
++  readonly pending: number;
++  /** Threads whose reports were not read, or whose history ends before its start. */
++  readonly incomplete: boolean;
++  /** Older threads are past the read limit. Their to-dos cannot be known without reading them. */
++  readonly truncated: boolean;
++}): "unavailable" | "connecting" | "reading" | "not-loaded" | null {
++  if (input.machines) return input.machines;
++  if (input.pending > 0) return "reading";
++  return input.incomplete || input.truncated ? "not-loaded" : null;
++}
++
 +/** A thread's project key: its sidebar group's, else the machine and project. */
 +export function workingProjectKeys(
 +  groups: ReadonlyArray<{
@@ -16160,6 +16273,8 @@ index 0000000000..b7e80abdf3
 +  readonly groups: Parameters<typeof workingProjectKeys>[0];
 +  readonly cards: ReadonlyArray<WorkingHomeCard>;
 +  readonly stepsOf: (thread: EnvironmentThreadShell) => ReadonlyArray<string> | undefined;
++  /** The requests and to-dos Home lists above, leaving out the folded older ones. */
++  readonly listed: ReadonlyArray<WorkingTaskRow>;
 +  readonly nowMs: number;
 +}): WorkingTaskListGroup[] {
 +  const projectKeyOf = workingProjectKeys(input.groups);
@@ -16278,17 +16393,12 @@ index 0000000000..b7e80abdf3
 +
 +  // Reports need not name every pull request, so an open one no row shows is still listed.
 +  // The completed group starts closed, so a link there does not show an open one. A to-do's link
-+  // counts, as the to-do lists it above.
-+  const shownPullRequests = new Set(
-+    (["needs-you", "blocked", "in-progress", "up-next"] as const)
-+      .flatMap((id) => rows[id])
-+      .flatMap((row) =>
-+        (row.kind === "task"
-+          ? workingPullRequestLinks(row.task.links)
-+          : row.pullRequests.map((pr) => pr.link)
-+        ).map((link) => workingPullRequestKey(link.url)),
-+      ),
-+  );
++  // counts only while it is listed above: not once dismissed, or checked off on an earlier visit.
++  const shownPullRequests = workingRowPullRequestKeys([
++    ...input.listed,
++    ...rows["in-progress"],
++    ...rows["up-next"],
++  ]);
 +  for (const card of input.cards) {
 +    if (!reported.has(card.key)) continue;
 +    for (const pr of card.pullRequests) {
